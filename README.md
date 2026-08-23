@@ -1,6 +1,6 @@
 # ⚖️ NyayaAI — Constitutional Problem Solver (India)
 
-NyayaAI is a professional-grade Retrieval-Augmented Generation (RAG) system designed to empower Indian citizens by providing actionable legal guidance grounded in the **Constitution of India (1950)**.
+NyayaAI is an agentic Retrieval-Augmented Generation (RAG) system designed to empower Indian citizens by providing actionable legal guidance grounded in the **Constitution of India (1950)**.
 
 Most citizens find legal language intimidating. NyayaAI bridges this gap by allowing users to describe real-life problems (like unpaid wages, police misconduct, or discrimination) in plain English or multiple Indian languages, receive responses mapped to relevant Constitutional Articles, and listen to the advice spoken out loud.
 
@@ -18,6 +18,8 @@ NyayaAI helps users:
   * Actionable next steps
   * Listen to responses spoken out loud in the selected language
 * **Verify legal context** through an interactive explainability drawer showing exact source snippets and page numbers
+* **Inspect a sanitized agent decision trace** showing Plan → Tool → Observation → Decision
+* **Evaluate the agent workflow** with built-in benchmark scenarios for article mapping and scope filtering
 
 > [!WARNING]
 > **Disclaimer:** NyayaAI is an educational and informational tool. It does not provide formal legal representation or legal advice. For active proceedings, consult a registered advocate.
@@ -36,6 +38,12 @@ NyayaAI helps users:
   Understands complex real-life grievances and maps them to specific Articles. Employs strict anti-hallucination guardrails to block off-topic general knowledge queries (like sports, coding, math, or trivia).
 * **✅ Article Integrity (Parent Document Retrieval)**
   Uses advanced chunking to ensure Articles are not cut in half, preserving complete, legally sound context.
+* **✅ Agentic Legal Workflow**
+  Adds an Orchestrator Agent, Planner Agent, Constitutional Retrieval Agent, Rights Analysis Agent, Verification Agent, and Response Agent around the existing RAG system.
+* **✅ ReAct-Style Explainability**
+  Displays a sanitized decision trace that demonstrates tool use without exposing hidden chain-of-thought.
+* **✅ Benchmark Evaluation Tab**
+  Runs representative test cases for article-mapping accuracy, rejection accuracy, intent classification, and workflow latency.
 * **✅ Silent, Optimized CPU Embedding Inference**
   Optimized PyTorch threads to prevent CPU spikes and eliminate noisy laptop fan buzzing during query calculations.
 
@@ -46,7 +54,7 @@ NyayaAI helps users:
 | Component | Technology | Description |
 | :--- | :--- | :--- |
 | **UI Framework** | **Streamlit** | Interactive interface with tabs and voice recorders |
-| **Orchestration** | **LangChain** | Document loading, chunking, and RAG pipelines |
+| **Orchestration** | **LangChain + LangGraph** | Document loading, chunking, RAG pipelines, and multi-agent workflow state |
 | **Reasoning Model** | **Groq LPU (Llama-3.3-70b-versatile)** | Sub-second reasoning and high-fidelity translations |
 | **Speech-to-Text** | **Groq Whisper API (whisper-large-v3)** | High-accuracy multilingual speech transcription |
 | **Text-to-Speech** | **gTTS (Google Text-to-Speech)** | Dynamic, zero-cost voice audio synthesis |
@@ -81,6 +89,21 @@ Below is a detailed breakdown of the specific libraries, class APIs, and functio
     * `vectorstore.add_documents()` writes ingested document chunks to the local DB file.
     * `vectorstore.as_retriever(search_kwargs={"k": 4})` turns the database into a standard LangChain query-retriever object.
     * `retriever.invoke(query)` performs vector similarity search to fetch the top 4 matching document chunks.
+
+### 1.1 Agentic Workflow Layer
+* **Framework**:
+  * **Library**: `langgraph`
+  * **Class**: `StateGraph`
+  * **Implementation**: NyayaAI wraps the RAG pipeline in a shared `AgentState` containing `query`, `language`, `intent`, `plan`, `retrieved_documents`, `relevant_articles`, `verification_result`, `confidence`, `final_response`, `trace`, and `timings`.
+* **Agents**:
+  * **Orchestrator Agent** classifies the user's intent and applies constitutional scope guardrails.
+  * **Planner Agent** creates a short investigation plan.
+  * **Constitutional Retrieval Agent** uses ChromaDB as an explicit search tool.
+  * **Rights Analysis Agent** maps facts to likely Constitutional Articles.
+  * **Verification Agent** checks whether the retrieved evidence supports the mapped Articles.
+  * **Response Agent** produces the final citizen-friendly explanation with citations and disclaimer.
+* **Explainability**:
+  * The UI shows a sanitized Plan → Tool → Observation → Decision trace, source snippets, page numbers, confidence, and timing metrics.
 
 ### 2. Large Language Model (Groq Reasoning Engine)
 * **LLM Client Orchestration**:
@@ -137,6 +160,7 @@ NyayaAI/
 ├── app.py                  # Streamlit tabbed UI (Homepage & Chat Assistant)
 │
 ├── src/
+│   ├── agentic.py          # LangGraph agent workflow + evaluation helpers
 │   ├── engine.py           # RAG search + Whisper STT + PyTorch thread configs
 │   └── prompts.py          # Legal persona prompt + anti-hallucination guardrails
 │

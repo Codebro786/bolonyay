@@ -1,6 +1,7 @@
 import os
 import logging
 import warnings
+from dataclasses import dataclass
 
 # --- PyTorch & Hugging Face CPU/Noise Optimizations ---
 os.environ["OMP_NUM_THREADS"] = "1"
@@ -34,6 +35,7 @@ logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
 # -----------------------------------------------------
 
 from dotenv import load_dotenv
+import requests
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings 
@@ -43,6 +45,44 @@ from .prompts import SYSTEM_PROMPT
 
 load_dotenv()
 
+
+@dataclass
+class ChatResponse:
+    content: str
+
+
+class OpenRouterChat:
+    def __init__(self, api_key, model=None):
+        self.api_key = api_key
+        self.model = model or os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct")
+
+    def invoke(self, messages):
+        payload_messages = []
+        for role, content in messages:
+            payload_messages.append({"role": role, "content": content})
+
+        response = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "http://localhost:8501",
+                "X-Title": "NyayaAI",
+            },
+            json={
+                "model": self.model,
+                "messages": payload_messages,
+                "temperature": 0.1,
+            },
+            timeout=60,
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"OpenRouter request failed: {response.status_code} {response.text}")
+
+        data = response.json()
+        return ChatResponse(content=data["choices"][0]["message"]["content"])
+
+
 class NyayaEngine:
     def __init__(self):
         # 1. Initialize Local Embeddings (No more 429 Errors!)
@@ -51,10 +91,17 @@ class NyayaEngine:
             model_kwargs={'device': 'cpu'}
         )
         
-        self.llm = ChatGroq(
-            model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-            temperature=0.1
-        )
+        self.llm = None
+        if os.getenv("OPENROUTER_API_KEY"):
+            self.llm = OpenRouterChat(
+                api_key=os.getenv("OPENROUTER_API_KEY"),
+                model=os.getenv("OPENROUTER_MODEL")
+            )
+        elif os.getenv("GROQ_API_KEY"):
+            self.llm = ChatGroq(
+                model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                temperature=0.1
+            )
         
         # 2. Setup Storage
         self.vectorstore = Chroma(
@@ -102,11 +149,6 @@ class NyayaEngine:
             
         formatted_prompt = SYSTEM_PROMPT.format(context=context) + lang_instruction
         
-        response = self.llm.invoke([
-            ("system", formatted_prompt),
-            ("human", query)
-        ])
-        
         # Structure source documents for the UI to display explainability information
         sources = []
         for idx, doc in enumerate(retrieved_docs):
@@ -119,15 +161,59 @@ class NyayaEngine:
                 "page": page_num
             })
 
+        response_content = self._fallback_response(query, sources=sources, language=language)
+        if self.llm is not None:
+            try:
+                response = self.llm.invoke([
+                    ("system", formatted_prompt),
+                    ("human", query)
+                ])
+                response_content = response.content
+            except Exception as exc:
+                logging.warning("Hosted LLM request failed; using grounded fallback: %s", exc)
+
         return {
-            "answer": response.content,
+            "answer": response_content,
             "sources": sources
         }
+
+    def _fallback_response(self, query, sources, language="English", articles=None, verification=None):
+        """Builds a grounded response when no hosted LLM API key is configured."""
+        if language and language != "English":
+            return (
+                "No hosted LLM API key is configured, so NyayaAI cannot generate multilingual LLM responses yet. "
+                "Please configure OPENROUTER_API_KEY or GROQ_API_KEY to enable full multilingual response generation."
+            )
+
+        articles = articles or []
+        article_text = ", ".join(articles) if articles else "the retrieved Constitutional provisions"
+        verification_text = verification or "The answer is based on retrieved Constitution snippets."
+        source_lines = []
+        for source in sources[:3]:
+            source_lines.append(f"- Source {source['id']}: {source['source']}, page {source['page']}")
+
+        return (
+            "**Constitutional Protection**\n\n"
+            f"Your problem may relate to {article_text}. {verification_text}\n\n"
+            "**Your Rights**\n\n"
+            "NyayaAI found relevant Constitutional context and is presenting a cautious, source-grounded summary. "
+            "Review the source snippets below before relying on any conclusion.\n\n"
+            "**Suggested Action**\n\n"
+            "1. Write down the facts, dates, names, and any documents or witnesses.\n"
+            "2. Contact the nearest District Legal Services Authority or a legal aid clinic.\n"
+            "3. For urgent police, detention, violence, or safety issues, contact a qualified advocate immediately.\n\n"
+            "**Sources Checked**\n\n"
+            f"{chr(10).join(source_lines) if source_lines else '- No matching source snippets were retrieved.'}\n\n"
+            "**Disclaimer**\n\n"
+            "This is educational information, not a substitute for advice from a qualified lawyer."
+        )
 
     def transcribe_audio(self, audio_file):
         """Transcribes audio using Groq's Whisper API in a multilingual-aware manner."""
         try:
             from groq import Groq
+            if not os.getenv("GROQ_API_KEY"):
+                raise RuntimeError("GROQ_API_KEY is not configured.")
             client = Groq(api_key=os.getenv("GROQ_API_KEY"))
             
             # Read recorded audio bytes
