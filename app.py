@@ -17,6 +17,20 @@ from src.engine import IndexUnavailableError, NyayaEngine  # noqa: E402
 from src.language import LANG_EN, detect_language  # noqa: E402
 from src.reasoning import LegalAnalysis, speech_text  # noqa: E402
 from ui.conversation import continues_previous  # noqa: E402
+import importlib  # noqa: E402
+
+import ui.components  # noqa: E402
+import ui.conversation  # noqa: E402
+import ui.strings  # noqa: E402
+import ui.theme  # noqa: E402
+import ui.voice  # noqa: E402
+
+# After a git update, Streamlit Cloud can rerun the new app.py while older copies of
+# these small UI modules are still loaded, mixing old and new code (a TypeError on the
+# live site). Reloading them every run costs milliseconds and keeps them in sync.
+for _module in (ui.strings, ui.theme, ui.conversation, ui.voice, ui.components):
+    importlib.reload(_module)
+
 from ui.components import (render_agent_progress_stepper, render_agent_trace, render_analysis,  # noqa: E402
                            render_disclaimer, render_header, render_sources, render_welcome)
 from ui.strings import LANGUAGE_LABELS, LANGUAGES, t  # noqa: E402
