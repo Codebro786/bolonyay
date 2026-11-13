@@ -55,3 +55,6 @@ Thumbs.db
 
 # --- Local tooling ---
 .claude/
+
+# Student submission documents (report kit, logs, viva guide)
+submission/

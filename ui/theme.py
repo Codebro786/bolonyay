@@ -339,8 +339,57 @@ hr {
 """
 
 
-def inject_theme():
-    st.markdown(
-        f"<style>{THEME_CSS}</style>",
-        unsafe_allow_html=True
-    )
+DARK_CSS = """
+:root {
+    --ivory: #0F1A15; --card: #17241D; --surface: #1C2B23; --ink: #E6ECE8; --muted: #9AA7A0;
+    --border: #2C3D33; --green: #6CC596; --green-light: #8ED3AE; --green-dark: #CFEBDC; --saffron: #F0A54A;
+}
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stBottom"] > div, [data-testid="stBottomBlockContainer"] {
+    background: #0F1A15 !important;
+}
+html, body, .stApp, [data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li, label, [data-testid="stWidgetLabel"] p, .stRadio label p { color: #E6ECE8 !important; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p, .stCaption { color: #9AA7A0 !important; }
+h1, h2, h3, .bn-brand, .bn-voice-title, .bn-welcome h2 { color: #CFEBDC !important; }
+.bn-mark { background: #2E6B50 !important; color: #FFFFFF !important; }
+.bn-tagline, .bn-welcome p, .bn-coverage { color: #B8C4BD !important; }
+.bn-welcome, [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] details,
+[data-testid="stChatMessage"] { background: #17241D !important; border-color: #2C3D33 !important; }
+.bn-disclaimer { background: #2A2416 !important; color: #E9D3A8 !important; }
+.stButton > button, [data-testid="stLinkButton"] a, [data-testid="stBaseButton-secondary"] {
+    background: #1C2B23 !important; color: #E6ECE8 !important; border-color: #3A5045 !important;
+}
+.stButton > button:hover, [data-testid="stLinkButton"] a:hover { border-color: #6CC596 !important; color: #FFFFFF !important; }
+[data-testid="stChatInput"], [data-testid="stChatInput"] > div, [data-testid="stChatInput"] textarea {
+    background: #1C2B23 !important; color: #E6ECE8 !important; border-color: #3A5045 !important;
+}
+[data-testid="stChatInput"] textarea::placeholder { color: #8A978F !important; }
+[data-testid="stAudioInput"] { background: #17241D !important; border-color: #6CC596 !important; }
+[data-testid="stAudioInput"] * { color: #E6ECE8 !important; }
+[data-testid="stAudioInput"] div { background-color: #1C2B23 !important; }
+[data-testid="stExpander"] summary, [data-testid="stExpander"] summary p { color: #E6ECE8 !important; }
+.bn-summary { background: #1D3328 !important; border-left-color: #6CC596 !important; color: #E6ECE8 !important; }
+.bn-followup { background: #2A2416 !important; border-color: #5C4A26 !important; }
+.bn-followup-title, .bn-followup-hint { color: #F0C67A !important; }
+.bn-sec-title { color: #8ED3AE !important; }
+.bn-prov, .bn-source { background: #1B2A22 !important; border-color: #2C3D33 !important; }
+.bn-cite, .bn-source-title { color: #CFEBDC !important; }
+.bn-prov-title, .bn-answer, .bn-answer li, .bn-answer p { color: #E6ECE8 !important; }
+.bn-official blockquote, .bn-source-content { background: #121D17 !important; color: #DCE4DF !important; border-left-color: #5C4A26 !important; }
+.bn-official summary { color: #8ED3AE !important; }
+.bn-verified { background: #1F3A2A !important; color: #9FE0BC !important; }
+.bn-tag-simple { background: #1E2D45 !important; color: #A9C6F0 !important; }
+.bn-tag-law { background: #3A2F1C !important; color: #E9CF9C !important; }
+.bn-warn { background: #3A1F1B !important; }
+.bn-warn .bn-sec-title, .bn-warn p, .bn-warn li { color: #F2B8AD !important; }
+.bn-notice { background: #3A2F1C !important; color: #E9CF9C !important; }
+.bn-small, .bn-muted, .bn-source-meta, .bn-official-note, .bn-progress-row { color: #9AA7A0 !important; }
+.bn-source-meta a { color: #8ED3AE !important; }
+.bn-progress-row.completed, .bn-progress-row.active { color: #E6ECE8 !important; }
+[data-testid="stAlert"] { background: #1C2B23 !important; }
+"""
+
+
+def inject_theme(dark: bool = False):
+    css = THEME_CSS + (DARK_CSS if dark else "")
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)

@@ -64,7 +64,7 @@ def test_strings_have_identical_keys_in_both_languages():
     assert set(en["steps"]) == set(hi["steps"])
     assert len(en["starters"]) == len(hi["starters"])
     for key, value in hi.items():
-        if isinstance(value, str) and key not in {"brand"}:
+        if isinstance(value, str) and key not in {"brand", "github"}:
             assert devanagari_share(value) > 0.3 or key == "tagline_hi", key
 
 
@@ -141,3 +141,23 @@ def test_synthesize_joins_parallel_chunks_in_order(monkeypatch):
     text = "One two three four. " * 15 + "Final words here."
     expected = b"".join(f"<{c[:5]}>".encode("utf-8") for c in voice._speech_chunks(text))
     assert voice.synthesize(text, LANG_EN) == expected
+
+
+# ---------------------------------------------------------------------------
+from ui.conversation import continues_previous
+
+
+def test_short_answer_after_followup_questions_continues_the_case():
+    assert continues_previous("Last night around 10 pm, near the market", awaiting_answers=True)
+    assert continues_previous("कल रात 10 बजे, बाज़ार के पास", awaiting_answers=True)
+
+
+def test_new_long_story_after_followup_questions_starts_fresh():
+    story = "मेरा मोबाइल फोन बस स्टैंड पर चोरी हो गया और थाने ने मेरी एफआईआर दर्ज करने से मना कर दिया और कहा बाद में आना"
+    assert not continues_previous(story, awaiting_answers=True)
+
+
+def test_markers_greetings_and_off_topic():
+    assert continues_previous("Okay, and what should I do next if the police still refuse to act on it?", False)
+    assert not continues_previous("namaste", True, is_greeting=True)
+    assert not continues_previous("What is IPL?", True, is_off_topic=True)

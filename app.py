@@ -4,7 +4,8 @@ import streamlit as st
 
 # Must be the first Streamlit command, before anything that may read st.secrets.
 st.set_page_config(page_title="BoloNyay · बोलो न्याय", page_icon="⚖️", layout="centered",
-                   initial_sidebar_state="collapsed")
+                   initial_sidebar_state="collapsed",
+                   menu_items={"About": "BoloNyay (बोलो न्याय) — legal information from the Constitution, BNS, BNSS and BSA."})
 
 from src.config import has_groq_key, load_settings  # noqa: E402
 
@@ -12,21 +13,22 @@ load_settings()
 
 from src.agentic import (OUT_OF_SCOPE_RESPONSES, NyayaAgentWorkflow, is_greeting_query,  # noqa: E402
                          is_off_topic_query)
-from src.demo import DEMO_SCENARIOS, scenario_query  # noqa: E402
 from src.engine import IndexUnavailableError, NyayaEngine  # noqa: E402
-from src.language import LANG_EN, LANG_HI, detect_language  # noqa: E402
+from src.language import LANG_EN, detect_language  # noqa: E402
 from src.reasoning import LegalAnalysis, speech_text  # noqa: E402
+from ui.conversation import continues_previous  # noqa: E402
 from ui.components import (render_agent_progress_stepper, render_agent_trace, render_analysis,  # noqa: E402
                            render_disclaimer, render_header, render_sources, render_welcome)
 from ui.strings import LANGUAGE_LABELS, LANGUAGES, t  # noqa: E402
 from ui.theme import inject_theme  # noqa: E402
 from ui.voice import recording_id, synthesize, transcribe  # noqa: E402
 
-inject_theme()
+inject_theme(dark=st.session_state.get("theme") == "dark")
 
 # The evaluation panel makes ~10 LLM calls per click; keep it off on the public site.
 SHOW_EVALUATION = os.getenv("ENABLE_EVALUATION", "").lower() in {"1", "true", "yes"}
 MAX_QUESTION_CHARS = 2000
+GITHUB_URL = "https://github.com/Codebro786"
 
 EVALUATION_CASES = [
     {"query": "The police detained my brother for 30 hours and have not taken him to a magistrate.",
@@ -46,10 +48,6 @@ EVALUATION_CASES = [
     {"query": "Which is the capital of France?", "expected": ["Reject"]},
 ]
 
-FOLLOWUP_MARKERS = {
-    "what can i do", "what should i do", "next step", "explain more", "tell me more", "which article",
-    "which section", "is this legal", "what about", "also", "क्या करूँ", "क्या करें", "और बताइए", "आगे क्या",
-}
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +87,7 @@ def show_index_unavailable(error, strings):
 # Session state
 # ---------------------------------------------------------------------------
 defaults = {"messages": [], "audio": {}, "autoplay": None, "voice_nonce": 0, "last_voice_id": None,
-            "voice_error": None, "pending": None, "ui_lang": LANG_EN, "tts_pending": None}
+            "voice_error": None, "pending": None, "ui_lang": LANG_EN, "tts_pending": None, "theme": "light"}
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
@@ -120,13 +118,8 @@ def awaiting_followup():
 
 def should_contextualize_query(query_text):
     normalized = query_text.strip().lower()
-    if not normalized or is_greeting_query(normalized) or is_off_topic_query(normalized):
-        return False
-    if awaiting_followup():
-        return True
-    if len(normalized.split()) <= 8:
-        return True
-    return any(marker in normalized for marker in FOLLOWUP_MARKERS)
+    return continues_previous(query_text, awaiting_followup(), is_greeting_query(normalized),
+                              is_off_topic_query(normalized))
 
 
 def build_agent_query(query_text):
@@ -237,7 +230,7 @@ def handle_query(query_text, from_voice=False):
 # ---------------------------------------------------------------------------
 render_header(strings)
 
-col_lang, col_new = st.columns([3, 1])
+col_lang, col_theme, col_new, col_git = st.columns([2.4, 1.25, 1.25, 1.1], vertical_alignment="center")
 with col_lang:
     chosen = st.radio(strings["language"], LANGUAGES, horizontal=True,
                       index=LANGUAGES.index(ui_language()), format_func=lambda x: LANGUAGE_LABELS[x],
@@ -245,12 +238,20 @@ with col_lang:
     if chosen != ui_language():
         st.session_state.ui_lang = chosen
         st.rerun()
+with col_theme:
+    dark = st.session_state.theme == "dark"
+    if st.button(strings["theme_light"] if dark else strings["theme_dark"], key="theme_toggle",
+                 use_container_width=True):
+        st.session_state.theme = "light" if dark else "dark"
+        st.rerun()
 with col_new:
     if st.button(strings["new_chat"], key="new_chat", use_container_width=True):
         for key in ("messages", "audio"):
             st.session_state[key] = defaults[key].copy() if hasattr(defaults[key], "copy") else defaults[key]
         st.session_state.autoplay = None
         st.rerun()
+with col_git:
+    st.link_button(strings["github"], GITHUB_URL, use_container_width=True)
 
 try:
     engine = load_nyaya_engine()
@@ -260,25 +261,6 @@ except IndexUnavailableError as exc:
 except Exception:
     st.error(strings["init_error"])
     st.stop()
-
-# Sidebar: viva demo + privacy (+ evaluation when enabled)
-with st.sidebar:
-    st.markdown(f"### {strings['demo_title']}")
-    st.caption(strings["demo_help"])
-    for scenario in DEMO_SCENARIOS:
-        st.markdown(f"**{scenario['title_hi'] if ui_language() == LANG_HI else scenario['title_en']}**")
-        c_en, c_hi = st.columns(2)
-        if c_en.button("▶ English", key=f"demo_en_{scenario['id']}", use_container_width=True):
-            st.session_state.pending = {"text": scenario_query(scenario, "en"), "voice": False}
-        if c_hi.button("▶ हिन्दी", key=f"demo_hi_{scenario['id']}", use_container_width=True):
-            st.session_state.pending = {"text": scenario_query(scenario, "hi"), "voice": False}
-    st.divider()
-    st.caption(strings["privacy"])
-    if SHOW_EVALUATION and st.button("Run Agent Evaluation"):
-        with st.spinner("Running checks..."):
-            evaluation = agent_workflow.evaluate_cases(EVALUATION_CASES)
-        st.metric("Accuracy", f"{evaluation['accuracy']}%")
-        st.dataframe(evaluation["rows"], use_container_width=True, hide_index=True)
 
 def render_voice_panel():
     """Prominent microphone: record -> transcribe -> sent automatically."""
@@ -335,6 +317,15 @@ if st.session_state.messages:
     render_voice_panel()
 
 render_disclaimer(strings)
+st.caption(strings["privacy"])
+
+if SHOW_EVALUATION:   # developer-only benchmark, hidden on the public site
+    with st.expander("Agent evaluation"):
+        if st.button("Run Agent Evaluation"):
+            with st.spinner("Running checks..."):
+                evaluation = agent_workflow.evaluate_cases(EVALUATION_CASES)
+            st.metric("Accuracy", f"{evaluation['accuracy']}%")
+            st.dataframe(evaluation["rows"], use_container_width=True, hide_index=True)
 
 typed = st.chat_input(strings["input_placeholder"], max_chars=MAX_QUESTION_CHARS)
 pending = st.session_state.pop("pending", None)

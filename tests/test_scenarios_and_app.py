@@ -6,6 +6,7 @@ caught. Live end-to-end runs are done by scripts/demo_check.py.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -127,12 +128,40 @@ def app(monkeypatch):
     return at
 
 
+def _all_text(app):
+    parts = [m.value for m in app.markdown] + [c.value for c in app.caption] + [b.label for b in app.button]
+    return " ".join(parts).lower()
+
+
 def test_app_starts_in_english(app):
     assert not app.exception
     assert any("Speak your problem" in m.value for m in app.markdown)
     assert any("Tell us what happened" in m.value for m in app.markdown)
-    assert any(b.label.startswith("▶ English") for b in app.sidebar.button)   # viva demo
     assert any("Voice input is not available" in i.value for i in app.info)  # no key -> graceful
+    labels = [b.label for b in app.button]
+    assert "🌙 Dark" in labels and "New chat" in labels
+    assert len(app.sidebar.button) == 0                                       # no sidebar
+
+
+def test_site_never_mentions_demo_or_viva(app):
+    assert "demo" not in _all_text(app) and "viva" not in _all_text(app)
+    app.radio[0].set_value(LANG_HI).run()
+    assert "demo" not in _all_text(app) and "डेमो" not in _all_text(app)
+
+
+def test_theme_toggle_switches_dark_and_back(app):
+    app.button(key="theme_toggle").click().run()
+    assert app.session_state["theme"] == "dark"
+    assert any("--ivory: #0F1A15" in m.value for m in app.markdown)       # dark stylesheet injected
+    assert "☀️ Light" in [b.label for b in app.button]
+    app.button(key="theme_toggle").click().run()
+    assert app.session_state["theme"] == "light"
+    assert not any("--ivory: #0F1A15" in m.value for m in app.markdown)
+
+
+def test_github_profile_button_present():
+    source = Path("app.py").read_text(encoding="utf-8")
+    assert 'GITHUB_URL = "https://github.com/Codebro786"' in source and "st.link_button(" in source
 
 
 def test_app_switches_to_hindi(app):
