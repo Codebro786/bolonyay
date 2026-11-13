@@ -1,6 +1,57 @@
+# --- Secrets / credentials (never commit) ---
 .env
-venv/
-__pycache__/
-chroma_db/
+.env.*
+!.env.example
 .streamlit/secrets.toml
+*.pem
+*.key
+
+# --- Virtual environments ---
+venv/
+.venv/
+.venv*/
+env/
+
+# --- Python caches / build output ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# --- Generated vector index (rebuilt from data/ at startup) ---
+chroma_db/
+.chroma*/
+
+# --- Model caches ---
+.cache/
+hf_cache/
+
+# --- Local audio, temp & scratch files ---
+*.wav
+*.mp3
+*.m4a
+*.webm
+*.ogg
+tmp/
+temp/
+*.tmp
+*.log
+
+# --- Local backups / editor & OS files ---
+app_backup.py
+*.bak
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- PDFs: ignore by default, but ship the official legal corpus in data/ (listed in data/corpus.json) ---
 *.pdf
+!data/*.pdf
+
+# --- Local tooling ---
+.claude/

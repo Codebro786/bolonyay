@@ -1,722 +1,341 @@
 import os
-import io
-import html
 
 import streamlit as st
 
-from src.agentic import NyayaAgentWorkflow, is_greeting_query, is_off_topic_query
-from src.engine import NyayaEngine
+# Must be the first Streamlit command, before anything that may read st.secrets.
+st.set_page_config(page_title="BoloNyay · बोलो न्याय", page_icon="⚖️", layout="centered",
+                   initial_sidebar_state="collapsed")
 
+from src.config import has_groq_key, load_settings  # noqa: E402
 
-st.set_page_config(page_title="NyayaAI", page_icon="⚖️", layout="wide")
+load_settings()
 
+from src.agentic import (OUT_OF_SCOPE_RESPONSES, NyayaAgentWorkflow, is_greeting_query,  # noqa: E402
+                         is_off_topic_query)
+from src.demo import DEMO_SCENARIOS, scenario_query  # noqa: E402
+from src.engine import IndexUnavailableError, NyayaEngine  # noqa: E402
+from src.language import LANG_EN, LANG_HI, detect_language  # noqa: E402
+from src.reasoning import LegalAnalysis, speech_text  # noqa: E402
+from ui.components import (render_agent_progress_stepper, render_agent_trace, render_analysis,  # noqa: E402
+                           render_disclaimer, render_header, render_sources, render_welcome)
+from ui.strings import LANGUAGE_LABELS, LANGUAGES, t  # noqa: E402
+from ui.theme import inject_theme  # noqa: E402
+from ui.voice import recording_id, synthesize, transcribe  # noqa: E402
 
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+inject_theme()
 
-    :root {
-        --bg: #F7F7F4;
-        --surface: #FFFFFF;
-        --sidebar: #EFEDE7;
-        --line: #DCD8CD;
-        --text: #202123;
-        --muted: #6F6A61;
-        --accent: #8A6A38;
-        --accent-soft: #F3EBDD;
-        --user: #ECECEC;
-    }
-
-    .stApp {
-        background: var(--bg) !important;
-        color: var(--text) !important;
-        font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-    }
-
-    header[data-testid="stHeader"] {
-        background: transparent !important;
-    }
-
-    .block-container {
-        max-width: 920px;
-        padding-top: 1.25rem;
-        padding-bottom: 7rem;
-    }
-
-    section[data-testid="stSidebar"] {
-        background: var(--sidebar) !important;
-        border-right: 1px solid var(--line);
-    }
-
-    section[data-testid="stSidebar"] * {
-        color: var(--text) !important;
-    }
-
-    .app-title {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.25rem 0 1rem;
-        border-bottom: 1px solid var(--line);
-        margin-bottom: 1rem;
-    }
-
-    .brand-mark {
-        width: 36px;
-        height: 36px;
-        border-radius: 9px;
-        background: var(--text);
-        color: #FFFFFF;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 700;
-    }
-
-    .brand-copy {
-        line-height: 1.2;
-    }
-
-    .brand-name {
-        font-size: 1rem;
-        font-weight: 700;
-        margin: 0;
-    }
-
-    .brand-subtitle {
-        color: var(--muted) !important;
-        font-size: 0.82rem;
-        margin: 0.15rem 0 0;
-    }
-
-    .chat-heading {
-        text-align: center;
-        margin: 9vh auto 2rem;
-        max-width: 640px;
-    }
-
-    .chat-heading h1 {
-        font-size: 2rem;
-        line-height: 1.2;
-        letter-spacing: 0;
-        margin-bottom: 0.55rem;
-        color: var(--text) !important;
-    }
-
-    .chat-heading p {
-        color: var(--muted) !important;
-        font-size: 1rem;
-        line-height: 1.45;
-        margin: 0 auto;
-        max-width: 58ch;
-    }
-
-    div[data-testid="stChatMessage"] {
-        background: transparent !important;
-        padding: 0.75rem 0 !important;
-        border: 0 !important;
-        box-shadow: none !important;
-    }
-
-    div[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {
-        max-width: 74ch;
-    }
-
-    div[data-testid="stChatMessage"] p,
-    div[data-testid="stChatMessage"] li,
-    div[data-testid="stMarkdownContainer"] {
-        color: var(--text) !important;
-        line-height: 1.55;
-    }
-
-    div[data-testid="stChatMessageAvatarUser"] {
-        background: var(--user) !important;
-    }
-
-    div[data-testid="stChatMessageAvatarAssistant"] {
-        background: var(--accent-soft) !important;
-    }
-
-    div[data-testid="stChatInput"] {
-        background: var(--surface) !important;
-        border: 1px solid var(--line) !important;
-        border-radius: 22px !important;
-        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08) !important;
-    }
-
-    div[data-testid="stChatInput"] textarea {
-        color: var(--text) !important;
-        font-size: 1rem !important;
-    }
-
-    div[data-testid="stChatInput"] textarea::placeholder {
-        color: var(--muted) !important;
-    }
-
-    .stButton > button {
-        border-radius: 8px !important;
-        border: 1px solid var(--line) !important;
-        background: var(--surface) !important;
-        color: var(--text) !important;
-        font-weight: 600 !important;
-        box-shadow: none !important;
-    }
-
-    .stButton > button:hover {
-        border-color: var(--accent) !important;
-        color: var(--accent) !important;
-    }
-
-    div[data-testid="stExpander"] {
-        border: 1px solid var(--line) !important;
-        border-radius: 8px !important;
-        background: var(--surface) !important;
-        margin-top: 0.75rem !important;
-    }
-
-    div[data-testid="stExpander"] summary {
-        color: var(--text) !important;
-        font-weight: 600 !important;
-    }
-
-    .source-block {
-        border-left: 3px solid var(--accent);
-        padding: 0.65rem 0 0.65rem 0.8rem;
-        margin-bottom: 0.75rem;
-        background: #FAFAF8;
-        border-radius: 0 6px 6px 0;
-    }
-
-    .source-title {
-        font-size: 0.83rem;
-        font-weight: 700;
-        color: var(--accent) !important;
-        margin-bottom: 0.25rem;
-    }
-
-    .source-content {
-        font-size: 0.86rem;
-        color: #3F3F3A !important;
-        line-height: 1.45;
-    }
-
-    .agent-step {
-        border-left: 3px solid #555D7A;
-        padding: 0.65rem 0 0.65rem 0.8rem;
-        margin-bottom: 0.7rem;
-        background: #FAFAF8;
-        border-radius: 0 6px 6px 0;
-    }
-
-    .helper-text {
-        color: var(--muted) !important;
-        font-size: 0.86rem;
-        line-height: 1.45;
-    }
-
-    .sidebar-label {
-        font-size: 0.78rem;
-        color: var(--muted) !important;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        margin: 1.1rem 0 0.45rem;
-    }
-
-    .disclaimer {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 0.75rem;
-        background: rgba(255, 255, 255, 0.55);
-        font-size: 0.82rem;
-        line-height: 1.45;
-        color: var(--muted) !important;
-    }
-
-    .agent-progress {
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: rgba(255, 255, 255, 0.72);
-        padding: 0.85rem 0.9rem;
-        margin: 0.4rem 0 1rem;
-        max-width: 520px;
-    }
-
-    .progress-row {
-        display: grid;
-        grid-template-columns: 22px 1fr;
-        column-gap: 0.65rem;
-        position: relative;
-        padding-bottom: 0.72rem;
-    }
-
-    .progress-row:last-child {
-        padding-bottom: 0;
-    }
-
-    .progress-row:not(:last-child)::after {
-        content: "";
-        position: absolute;
-        left: 10px;
-        top: 22px;
-        bottom: 0;
-        width: 1px;
-        background: var(--line);
-    }
-
-    .progress-row.completed:not(:last-child)::after {
-        background: var(--accent);
-    }
-
-    .progress-dot {
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        border: 1px solid var(--line);
-        background: var(--surface);
-        color: var(--muted);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.76rem;
-        font-weight: 700;
-        z-index: 1;
-    }
-
-    .progress-row.completed .progress-dot {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #FFFFFF;
-    }
-
-    .progress-row.active .progress-dot {
-        background: var(--text);
-        border-color: var(--text);
-        color: #FFFFFF;
-        animation: nyayaPulse 1.35s ease-in-out infinite;
-    }
-
-    .progress-row.error .progress-dot {
-        background: #9F2A2A;
-        border-color: #9F2A2A;
-        color: #FFFFFF;
-    }
-
-    .progress-label {
-        font-size: 0.92rem;
-        font-weight: 600;
-        line-height: 1.35;
-        color: var(--text) !important;
-        transition: color 160ms ease;
-    }
-
-    .progress-row.pending .progress-label {
-        color: var(--muted) !important;
-        font-weight: 500;
-    }
-
-    .progress-row.active .progress-label {
-        color: var(--text) !important;
-    }
-
-    .progress-detail {
-        color: var(--muted) !important;
-        font-size: 0.8rem;
-        line-height: 1.35;
-        margin-top: 0.16rem;
-    }
-
-    @keyframes nyayaPulse {
-        0% { box-shadow: 0 0 0 0 rgba(32, 33, 35, 0.24); }
-        70% { box-shadow: 0 0 0 7px rgba(32, 33, 35, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(32, 33, 35, 0); }
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-LANGUAGES = [
-    "English",
-    "Hindi (हिन्दी)",
-    "Marathi (मराठी)",
-    "Tamil (தமிழ்)",
-    "Telugu (తెలుగు)",
-    "Bengali (বাংলা)",
-]
+# The evaluation panel makes ~10 LLM calls per click; keep it off on the public site.
+SHOW_EVALUATION = os.getenv("ENABLE_EVALUATION", "").lower() in {"1", "true", "yes"}
+MAX_QUESTION_CHARS = 2000
 
 EVALUATION_CASES = [
-    {
-        "query": "The police detained my brother for 30 hours and have not taken him to a magistrate.",
-        "expected": ["Article 22", "Article 21"],
-    },
-    {
-        "query": "My employer has not paid my salary for 4 months and is forcing me to keep working.",
-        "expected": ["Article 23", "Article 21"],
-    },
-    {
-        "query": "A government school refused admission to my daughter because of our caste.",
-        "expected": ["Article 15", "Article 21A"],
-    },
-    {
-        "query": "The police are punishing me again for the same criminal case.",
-        "expected": ["Article 20"],
-    },
-    {
-        "query": "The municipality is treating people in my locality unequally without any reason.",
-        "expected": ["Article 14"],
-    },
-    {
-        "query": "My peaceful speech at a public meeting was stopped by officials.",
-        "expected": ["Article 19"],
-    },
-    {
-        "query": "My child is being made to work in a hazardous factory.",
-        "expected": ["Article 24"],
-    },
-    {
-        "query": "I need to approach the Supreme Court for enforcement of my fundamental rights.",
-        "expected": ["Article 32"],
-    },
+    {"query": "The police detained my brother for 30 hours and have not taken him to a magistrate.",
+     "expected": ["Article 22", "Article 21"]},
+    {"query": "My employer has not paid my salary for 4 months and is forcing me to keep working.",
+     "expected": ["Article 23", "Article 21"]},
+    {"query": "A government school refused admission to my daughter because of our caste.",
+     "expected": ["Article 15", "Article 21A"]},
+    {"query": "The police are punishing me again for the same criminal case.", "expected": ["Article 20"]},
+    {"query": "The municipality is treating people in my locality unequally without any reason.",
+     "expected": ["Article 14"]},
+    {"query": "My peaceful speech at a public meeting was stopped by officials.", "expected": ["Article 19"]},
+    {"query": "My child is being made to work in a hazardous factory.", "expected": ["Article 24"]},
+    {"query": "I need to approach the Supreme Court for enforcement of my fundamental rights.",
+     "expected": ["Article 32"]},
     {"query": "What is IPL?", "expected": ["Reject"]},
     {"query": "Which is the capital of France?", "expected": ["Reject"]},
 ]
 
-
-@st.cache_resource
-def load_nyaya_engine():
-    engine = NyayaEngine()
-    pdf_path = "data/constitution.pdf"
-    try:
-        has_index = engine.vectorstore._collection.count() > 0
-    except Exception:
-        has_index = False
-
-    if os.path.exists(pdf_path) and not has_index:
-        with st.spinner("Indexing the Constitution for the first time..."):
-            engine.ingest_data(pdf_path)
-    return engine
-
-
-def generate_speech(text, language_name):
-    from gtts import gTTS
-
-    lang_map = {
-        "English": "en",
-        "Hindi (हिन्दी)": "hi",
-        "Marathi (मराठी)": "mr",
-        "Tamil (தமிழ்)": "ta",
-        "Telugu (తెలుగు)": "te",
-        "Bengali (বাংলা)": "bn",
-    }
-    clean_text = text.replace("**", "").replace("*", "").replace("`", "").replace("#", "").replace("- ", "")
-    audio = io.BytesIO()
-    tts = gTTS(text=clean_text, lang=lang_map.get(language_name, "en"))
-    tts.write_to_fp(audio)
-    audio.seek(0)
-    return audio
-
-
-def render_sources(sources):
-    if not sources:
-        return
-    with st.expander("Sources"):
-        for source in sources:
-            st.markdown(
-                f"""
-                <div class="source-block">
-                    <div class="source-title">Source {source["id"]}: {source["source"]}, page {source["page"]}</div>
-                    <div class="source-content">{source["content"]}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-
-def render_agent_trace(response_data):
-    trace = response_data.get("trace", [])
-    if not trace:
-        return
-    with st.expander("Agent Trace"):
-        st.markdown(f"**Intent:** {response_data.get('intent', 'Unclassified')}")
-        st.markdown(f"**Verification:** {response_data.get('verification', 'Not verified')}")
-        for item in trace:
-            st.markdown(
-                f"""
-                <div class="agent-step">
-                    <strong>{item["agent"]}</strong><br>
-                    <span><b>Action:</b> {item["action"]}</span><br>
-                    <span><b>Observation:</b> {item["observation"]}</span><br>
-                    <span><b>Decision:</b> {item["decision"]}</span>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        timings = response_data.get("timings", {})
-        if timings:
-            st.caption(" | ".join([f"{key.title()}: {value}s" for key, value in timings.items()]))
-
-
-def render_agent_progress_stepper(steps):
-    if not steps:
-        return
-
-    icons = {
-        "pending": "○",
-        "active": "●",
-        "completed": "✓",
-        "error": "×",
-    }
-    rows = []
-    for step in steps:
-        status = step.get("status", "pending")
-        label = html.escape(step.get("label", "Working"))
-        description = step.get("description")
-        duration = step.get("duration")
-        detail_parts = []
-        if description:
-            detail_parts.append(html.escape(str(description)))
-        if duration is not None:
-            detail_parts.append(f"{duration}s")
-        detail = ""
-        if detail_parts:
-            detail = f"<div class=\"progress-detail\">{' · '.join(detail_parts)}</div>"
-
-        safe_status = html.escape(status)
-        icon = icons.get(status, "○")
-        rows.append(
-            f"<div class=\"progress-row {safe_status}\">"
-            f"<div class=\"progress-dot\">{icon}</div>"
-            f"<div><div class=\"progress-label\">{label}</div>{detail}</div>"
-            "</div>"
-        )
-
-    markup = f"<div class=\"agent-progress\">{''.join(rows)}</div>"
-    if hasattr(st, "html"):
-        st.html(markup)
-    else:
-        st.markdown(markup, unsafe_allow_html=True)
-
-
 FOLLOWUP_MARKERS = {
-    "what can i do",
-    "what should i do",
-    "next step",
-    "next steps",
-    "explain more",
-    "tell me more",
-    "which article",
-    "what article",
-    "how",
-    "why",
-    "can you explain",
-    "is this legal",
-    "what about this",
-    "also",
+    "what can i do", "what should i do", "next step", "explain more", "tell me more", "which article",
+    "which section", "is this legal", "what about", "also", "क्या करूँ", "क्या करें", "और बताइए", "आगे क्या",
 }
 
 
-def last_user_message():
+# ---------------------------------------------------------------------------
+# Engine
+# ---------------------------------------------------------------------------
+@st.cache_resource(show_spinner="Loading the legal knowledge base… · कानूनी जानकारी लोड हो रही है…")
+def load_nyaya_engine():
+    """Created once per server process and shared by every user session.
+
+    Loads the validated prebuilt index; never starts a rebuild on its own."""
+    engine = NyayaEngine()
+    engine.ensure_index()
+    return engine
+
+
+def show_index_unavailable(error, strings):
+    """Explain a missing/incompatible index and offer a rebuild only if explicitly enabled."""
+    st.error(strings["index_error"])
+    st.markdown("\n".join(f"- {problem}" for problem in error.problems))
+    st.markdown(
+        "**To fix:** run `python scripts/build_index.py` locally, commit the updated `index/` folder "
+        "and push. See DEPLOYMENT.md, section \"Regenerating the legal index\"."
+    )
+    if os.getenv("ALLOW_INDEX_REBUILD", "").lower() not in {"1", "true", "yes"}:
+        st.stop()
+    st.warning("Rebuilding here takes about 15–25 minutes on Streamlit Community Cloud, and the result "
+               "is lost when the app restarts.")
+    if st.button("Rebuild the legal index now"):
+        with st.spinner("Rebuilding the legal index. Keep this page open..."):
+            NyayaEngine().ensure_index(allow_rebuild=True)
+        st.cache_resource.clear()
+        st.rerun()
+    st.stop()
+
+
+# ---------------------------------------------------------------------------
+# Session state
+# ---------------------------------------------------------------------------
+defaults = {"messages": [], "audio": {}, "autoplay": None, "voice_nonce": 0, "last_voice_id": None,
+            "voice_error": None, "pending": None, "ui_lang": LANG_EN}
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+
+def ui_language():
+    return st.session_state.get("ui_lang", LANG_EN)
+
+
+strings = t(ui_language())
+
+
+# ---------------------------------------------------------------------------
+# Conversation helpers
+# ---------------------------------------------------------------------------
+def last_message(role):
     for message in reversed(st.session_state.messages):
-        if message.get("role") == "user":
-            return message.get("content")
+        if message.get("role") == role:
+            return message
     return None
+
+
+def awaiting_followup():
+    last = last_message("assistant")
+    analysis = (last or {}).get("legal_analysis") or {}
+    return bool(analysis.get("missing_facts"))
 
 
 def should_contextualize_query(query_text):
     normalized = query_text.strip().lower()
     if not normalized or is_greeting_query(normalized) or is_off_topic_query(normalized):
         return False
+    if awaiting_followup():
+        return True
     if len(normalized.split()) <= 8:
         return True
     return any(marker in normalized for marker in FOLLOWUP_MARKERS)
 
 
 def build_agent_query(query_text):
-    previous_user = last_user_message()
-    if previous_user and should_contextualize_query(query_text):
+    previous = last_message("user")
+    if previous and should_contextualize_query(query_text):
+        assistant = last_message("assistant") or {}
+        questions = (assistant.get("legal_analysis") or {}).get("missing_facts") or []
+        asked = ("\nQuestions the assistant asked: " + " | ".join(questions)) if questions else ""
         return (
-            "Conversation context for follow-up constitutional question:\n"
-            f"Previous user problem: {previous_user}\n"
-            f"Current follow-up question: {query_text}\n"
-            "Answer the current follow-up using the previous problem as context."
+            f"Earlier, the user described: {previous.get('agent_query') or previous['content']}{asked}\n"
+            f"Now the user adds: {query_text}\n"
+            "Answer the user's situation using all of this information."
         )
     return query_text
 
 
-def handle_query(query_text, language):
+def speak(message_index, message):
+    """Generate (once) and cache the spoken answer for a message."""
+    if message_index not in st.session_state.audio:
+        analysis = message.get("legal_analysis")
+        text = speech_text(LegalAnalysis.from_dict(analysis)) if analysis else message["content"]
+        st.session_state.audio[message_index] = synthesize(text, message.get("language", LANG_EN))
+    return st.session_state.audio[message_index]
+
+
+# ---------------------------------------------------------------------------
+# Rendering
+# ---------------------------------------------------------------------------
+def render_assistant_message(index, message, ui_strings):
+    if message.get("legal_analysis"):
+        render_analysis(LegalAnalysis.from_dict(message["legal_analysis"]), t(message.get("language", LANG_EN)))
+    else:
+        st.markdown(message["content"])
+
+    audio = st.session_state.audio.get(index)
+    if audio is not None:
+        autoplay = st.session_state.autoplay == index
+        st.audio(audio, format="audio/mp3", autoplay=autoplay)
+        if autoplay:
+            st.session_state.autoplay = None
+        st.caption(ui_strings["replay_hint"])
+    elif st.button(ui_strings["play_audio"], key=f"play_{index}"):
+        try:
+            with st.spinner(ui_strings["thinking"]):
+                st.audio(speak(index, message), format="audio/mp3", autoplay=True)
+        except Exception:
+            st.warning(ui_strings["tts_error"])
+
+    if message.get("sources"):
+        render_sources(message["sources"], ui_strings)
+    render_agent_trace(message, ui_strings)
+
+
+def handle_query(query_text, from_voice=False):
+    query_text = query_text.strip()[:MAX_QUESTION_CHARS]
+    language = detect_language(query_text, default=ui_language())
     agent_query = build_agent_query(query_text)
-    st.session_state.messages.append({"role": "user", "content": query_text})
-    with st.chat_message("user", avatar="👤"):
+    st.session_state.messages.append({"role": "user", "content": query_text, "agent_query": agent_query,
+                                      "voice": from_voice, "language": language})
+    with st.chat_message("user"):
+        if from_voice:
+            st.caption(f"🎙️ {t(language)['you_said']}")
         st.markdown(query_text)
 
-    with st.chat_message("assistant", avatar="⚖️"):
-        progress_slot = st.empty()
-        response_data = None
-        with progress_slot.container():
-            render_agent_progress_stepper(
-                [
-                    {"id": "queued", "label": "Preparing agent", "status": "active"},
-                ]
-            )
-
+    with st.chat_message("assistant"):
+        slot = st.empty()
+        result = None
+        with slot.container():
+            render_agent_progress_stepper([{"id": "queued", "status": "active"}], t(language))
         for event in agent_workflow.run_with_events(agent_query, language=language):
-            with progress_slot.container():
-                render_agent_progress_stepper(event.get("steps", []))
+            with slot.container():
+                render_agent_progress_stepper(event.get("steps", []), t(language))
             if event["event"] == "agent:complete":
-                response_data = event["result"]
-
-        if response_data is None:
-            st.error("NyayaAI could not complete this request.")
+                result = event["result"]
+        if result is None:
+            st.error(t(language)["no_result"])
             return
 
-        answer = response_data["answer"]
-        sources = response_data.get("sources", [])
-        st.markdown(answer)
+    rejected = result["answer"] in OUT_OF_SCOPE_RESPONSES.values()
+    st.session_state.messages.append({
+        "role": "assistant",
+        "content": result["answer"],
+        "legal_analysis": result.get("legal_analysis"),
+        "sources": [] if rejected else result.get("sources", []),
+        "trace": result.get("trace", []),
+        "intent": result.get("intent"),
+        "verification": result.get("verification"),
+        "citation_check": result.get("citation_check", {}),
+        "timings": result.get("timings", {}),
+        "language": language,
+    })
+    if from_voice:
+        index = len(st.session_state.messages) - 1
+        try:
+            speak(index, st.session_state.messages[index])
+            st.session_state.autoplay = index
+        except Exception:
+            pass  # the Listen button remains available
 
-        col_audio, _ = st.columns([1, 5])
-        with col_audio:
-            if st.button("Play", key=f"play_latest_{len(st.session_state.messages)}"):
-                with st.spinner("Preparing audio..."):
-                    st.audio(generate_speech(answer, language), format="audio/mp3")
 
-        is_rejected = "I am unable to deliver an answer to this question" in answer
-        if not is_rejected:
-            render_sources(sources)
-        render_agent_trace(response_data)
+# ---------------------------------------------------------------------------
+# Page
+# ---------------------------------------------------------------------------
+render_header(strings)
 
-        st.session_state.messages.append(
-            {
-                "role": "assistant",
-                "content": answer,
-                "sources": [] if is_rejected else sources,
-                "trace": response_data.get("trace", []),
-                "intent": response_data.get("intent"),
-                "verification": response_data.get("verification"),
-                "timings": response_data.get("timings", {}),
-                "progress_steps": response_data.get("progress_steps", []),
-                "agent_query": agent_query,
-            }
-        )
-
+col_lang, col_new = st.columns([3, 1])
+with col_lang:
+    chosen = st.radio(strings["language"], LANGUAGES, horizontal=True,
+                      index=LANGUAGES.index(ui_language()), format_func=lambda x: LANGUAGE_LABELS[x],
+                      key="lang_picker", label_visibility="collapsed")
+    if chosen != ui_language():
+        st.session_state.ui_lang = chosen
+        st.rerun()
+with col_new:
+    if st.button(strings["new_chat"], key="new_chat", use_container_width=True):
+        for key in ("messages", "audio"):
+            st.session_state[key] = defaults[key].copy() if hasattr(defaults[key], "copy") else defaults[key]
+        st.session_state.autoplay = None
+        st.rerun()
 
 try:
     engine = load_nyaya_engine()
     agent_workflow = NyayaAgentWorkflow(engine)
-except Exception as exc:
-    st.error(f"Error initializing NyayaAI: {exc}")
+except IndexUnavailableError as exc:
+    show_index_unavailable(exc, strings)
+except Exception:
+    st.error(strings["init_error"])
     st.stop()
 
-
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "last_voice_id" not in st.session_state:
-    st.session_state.last_voice_id = None
-if "voice_prompt" not in st.session_state:
-    st.session_state.voice_prompt = None
-
-
+# Sidebar: viva demo + privacy (+ evaluation when enabled)
 with st.sidebar:
-    st.markdown(
-        """
-        <div class="app-title">
-            <div class="brand-mark">N</div>
-            <div class="brand-copy">
-                <p class="brand-name">NyayaAI</p>
-                <p class="brand-subtitle">Constitutional assistant</p>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    if st.button("New Chat", use_container_width=True):
-        st.session_state.messages = []
-        st.session_state.last_voice_id = None
-        st.session_state.voice_prompt = None
-        st.rerun()
-
-    st.markdown("<div class='sidebar-label'>Language</div>", unsafe_allow_html=True)
-    selected_lang = st.selectbox("Choose consultation language", LANGUAGES, label_visibility="collapsed")
-
-    st.markdown("<div class='sidebar-label'>Voice Input</div>", unsafe_allow_html=True)
-    voice_query_ready = False
-    if os.getenv("GROQ_API_KEY"):
-        audio_file = st.audio_input("Record your grievance", label_visibility="collapsed")
-        if audio_file:
-            voice_id = f"{audio_file.size}_{audio_file.name}"
-            if st.session_state.last_voice_id != voice_id:
-                with st.spinner("Transcribing..."):
-                    try:
-                        st.session_state.voice_prompt = engine.transcribe_audio(audio_file)
-                        st.session_state.last_voice_id = voice_id
-                    except Exception as exc:
-                        st.error(f"Transcription error: {exc}")
-            if st.session_state.voice_prompt:
-                st.info(st.session_state.voice_prompt)
-                voice_query_ready = st.button("Send Voice Query", use_container_width=True)
-    else:
-        st.caption("Voice transcription is disabled. Add `GROQ_API_KEY` to enable microphone input.")
-
-    st.markdown("<div class='sidebar-label'>Evaluation</div>", unsafe_allow_html=True)
-    if st.button("Run Agent Evaluation", use_container_width=True):
+    st.markdown(f"### {strings['demo_title']}")
+    st.caption(strings["demo_help"])
+    for scenario in DEMO_SCENARIOS:
+        st.markdown(f"**{scenario['title_hi'] if ui_language() == LANG_HI else scenario['title_en']}**")
+        c_en, c_hi = st.columns(2)
+        if c_en.button("▶ English", key=f"demo_en_{scenario['id']}", use_container_width=True):
+            st.session_state.pending = {"text": scenario_query(scenario, "en"), "voice": False}
+        if c_hi.button("▶ हिन्दी", key=f"demo_hi_{scenario['id']}", use_container_width=True):
+            st.session_state.pending = {"text": scenario_query(scenario, "hi"), "voice": False}
+    st.divider()
+    st.caption(strings["privacy"])
+    if SHOW_EVALUATION and st.button("Run Agent Evaluation"):
         with st.spinner("Running checks..."):
             evaluation = agent_workflow.evaluate_cases(EVALUATION_CASES)
         st.metric("Accuracy", f"{evaluation['accuracy']}%")
-        st.metric("Correct Cases", f"{evaluation['correct']} / {evaluation['total']}")
-        with st.expander("Evaluation Rows"):
-            st.dataframe(evaluation["rows"], use_container_width=True, hide_index=True)
+        st.dataframe(evaluation["rows"], use_container_width=True, hide_index=True)
 
-    st.markdown("<div class='sidebar-label'>Notice</div>", unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="disclaimer">
-            NyayaAI is an educational tool. It does not provide official legal representation or legal advice.
-            For active disputes, consult a qualified advocate.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+def render_voice_panel():
+    """Prominent microphone: record -> transcribe -> sent automatically."""
+    with st.container(border=True):
+        st.markdown(f'<div class="bn-voice-title">{strings["voice_title"]}</div>', unsafe_allow_html=True)
+        st.caption(strings["voice_help"])
+        if has_groq_key():
+            audio_file = st.audio_input(strings["voice_title"], key=f"voice_{st.session_state.voice_nonce}",
+                                        label_visibility="collapsed")
+            if audio_file is not None:
+                data = audio_file.getvalue()
+                rid = recording_id(data)
+                if rid != st.session_state.last_voice_id:
+                    st.session_state.last_voice_id = rid
+                    with st.spinner(strings["transcribing"]):
+                        text, _, error_key = transcribe(data, getattr(audio_file, "name", "recording.wav"),
+                                                        ui_language(), engine.transcribe_audio)
+                    st.session_state.voice_nonce += 1   # reset the recorder for the next question
+                    if error_key:
+                        st.session_state.voice_error = error_key
+                    else:
+                        st.session_state.voice_error = None
+                        st.session_state.pending = {"text": text, "voice": True}
+                    st.rerun()
+            if st.session_state.voice_error:
+                st.warning(strings[st.session_state.voice_error])
+            st.caption(strings["mic_permission"])
+        else:
+            st.info(strings["voice_unavailable"])
+
 
 
 if not st.session_state.messages:
-    st.markdown(
-        """
-        <div class="chat-heading">
-            <h1>How can NyayaAI help?</h1>
-            <p>Describe a real-life rights issue. NyayaAI searches the Constitution of India, checks the evidence, and gives a grounded explanation.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    render_voice_panel()
+    render_welcome(strings)
+
+if not st.session_state.messages:
+    st.markdown(f"**{strings['starter_title']}**")
+    cols = st.columns(2)
+    for i, starter in enumerate(strings["starters"]):
+        if cols[i % 2].button(starter, key=f"starter_{i}", use_container_width=True):
+            st.session_state.pending = {"text": starter, "voice": False}
 
 for index, message in enumerate(st.session_state.messages):
-    avatar = "👤" if message["role"] == "user" else "⚖️"
-    with st.chat_message(message["role"], avatar=avatar):
-        if message["role"] == "assistant":
-            render_agent_progress_stepper(message.get("progress_steps", []))
-        st.markdown(message["content"])
-        if message["role"] == "assistant":
-            col_audio, _ = st.columns([1, 5])
-            with col_audio:
-                if st.button("Play", key=f"play_{index}"):
-                    with st.spinner("Preparing audio..."):
-                        st.audio(generate_speech(message["content"], selected_lang), format="audio/mp3")
-            render_sources(message.get("sources", []))
-            render_agent_trace(message)
+    with st.chat_message(message["role"]):
+        if message["role"] == "user":
+            if message.get("voice"):
+                st.caption(f"🎙️ {t(message.get('language', LANG_EN))['you_said']}")
+            st.markdown(message["content"])
+        else:
+            render_assistant_message(index, message, strings)
 
-query_text = None
-if voice_query_ready and st.session_state.voice_prompt:
-    query_text = st.session_state.voice_prompt
-    st.session_state.voice_prompt = None
-    st.session_state.last_voice_id = None
+if st.session_state.messages:
+    render_voice_panel()
 
-text_prompt = st.chat_input("Message NyayaAI")
-if text_prompt:
-    query_text = text_prompt
+render_disclaimer(strings)
 
-if query_text:
-    handle_query(query_text, selected_lang)
+typed = st.chat_input(strings["input_placeholder"], max_chars=MAX_QUESTION_CHARS)
+pending = st.session_state.pop("pending", None)
+st.session_state.pending = None
+if typed:
+    pending = {"text": typed, "voice": False}
+if pending and pending.get("text"):
+    handle_query(pending["text"], from_voice=pending.get("voice", False))
     st.rerun()

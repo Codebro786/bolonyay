@@ -1,0 +1,111 @@
+"""Find legal references in text, and check an answer's citations.
+
+Used in two places with the same rules:
+* retrieval: "What does Section 35 BNSS say?" -> exact lookup of that provision;
+* answer check: every Article/Section the answer cites must be one of the
+  official provisions that were actually retrieved.
+
+Phase B: add judgment citation patterns ("(2017) 10 SCC 1") here.
+"""
+
+import re
+from dataclasses import dataclass
+from typing import Dict, Iterable, List, Optional
+
+# The letter suffix ("21A", "21a") must be attached to the number, so
+# "Article 22 of the Constitution" stays "22".
+ARTICLE_PATTERN = re.compile(r"(?:(?i:\barticles?|\bart\.)|अनुच्छेद)\s*(\d{1,3}[A-Za-z]{0,3})(?![A-Za-z])")
+SECTION_PATTERN = re.compile(r"(?:(?i:\bsections?|\bsec\.|\bs\.)|धारा)\s*(\d{1,3}[A-Za-z]?)(?![A-Za-z])")
+NEAR_CHARS = 60  # an Act name this close to "Section N" decides which Act is meant
+
+
+@dataclass(frozen=True)
+class Reference:
+    source_id: Optional[str]   # None = Section number without an identifiable Act
+    unit: str
+    number: str
+
+
+def abbreviation(source) -> str:
+    """"BNSS" for Acts (first alias), "Constitution" otherwise."""
+    if source.kind == "constitution":
+        return "Constitution"
+    return source.aliases[0].upper() if source.aliases else source.short_name
+
+
+def _alias_spans(text: str, sources: Dict) -> List[tuple]:
+    lowered = text.lower()
+    spans = []
+    for source in sources.values():
+        if source.kind == "constitution":
+            continue
+        for alias in source.aliases:
+            pattern = re.escape(alias)
+            if alias.isascii():
+                pattern = r"\b" + pattern + r"\b"
+            for match in re.finditer(pattern, lowered):
+                spans.append((match.start(), match.end(), source.id))
+    return spans
+
+
+def find_references(text: str, sources: Dict) -> List[Reference]:
+    text = text or ""
+    refs: List[Reference] = []
+
+    def add(ref):
+        if ref not in refs:
+            refs.append(ref)
+
+    for match in ARTICLE_PATTERN.finditer(text):
+        add(Reference("coi", "Article", match.group(1).replace(" ", "").upper()))
+
+    spans = _alias_spans(text, sources)
+    acts_in_text = {span[2] for span in spans}
+    section_hits = [(m.start(), m.end(), m.group(1).upper()) for m in SECTION_PATTERN.finditer(text)]
+    # "BNS 103" / "BNSS s. 35" (Act name first, then the number)
+    for start, end, source_id in spans:
+        tail = re.match(r"\s*(?:,\s*)?(?:sections?|sec\.|s\.|धारा)?\s*(\d{1,3}[A-Za-z]?)\b", text[end:end + 25], re.IGNORECASE)
+        if tail:
+            section_hits.append((start, end + tail.end(), tail.group(1).upper(), source_id))
+
+    for hit in section_hits:
+        start, end, number = hit[0], hit[1], hit[2]
+        if len(hit) == 4:
+            add(Reference(hit[3], "Section", number))
+            continue
+        near = [s for s in spans if s[0] - NEAR_CHARS <= end and s[1] + NEAR_CHARS >= start]
+        if near:
+            nearest = min(near, key=lambda s: min(abs(s[0] - end), abs(start - s[1])))
+            add(Reference(nearest[2], "Section", number))
+        elif len(acts_in_text) == 1:
+            add(Reference(next(iter(acts_in_text)), "Section", number))
+        else:
+            add(Reference(None, "Section", number))
+    return refs
+
+
+def describe(ref: Reference, sources: Dict) -> str:
+    if ref.unit == "Article":
+        return f"Article {ref.number}"
+    if ref.source_id and ref.source_id in sources:
+        return f"{abbreviation(sources[ref.source_id])} Section {ref.number}"
+    return f"Section {ref.number} (Act not named)"
+
+
+def check_citations(answer: str, evidence_keys: Iterable[str], sources: Dict) -> Dict:
+    """`evidence_keys` are Provision.key values ("bnss:Section:35") that were retrieved."""
+    retrieved = {key.lower() for key in evidence_keys}
+    retrieved_sections = {key.split(":")[2] for key in retrieved if ":section:" in key}
+    verified, unverified = [], []
+    for ref in find_references(answer, sources):
+        if ref.source_id is None:
+            ok = ref.number.lower() in retrieved_sections
+        else:
+            ok = f"{ref.source_id}:{ref.unit}:{ref.number}".lower() in retrieved
+        (verified if ok else unverified).append(describe(ref, sources))
+    return {"cited": verified + unverified, "verified": verified, "unverified": unverified}
+
+
+# Backwards-compatible helper used by tests and older code.
+def cited_articles(text: str) -> List[str]:
+    return [r.number for r in find_references(text, {}) if r.unit == "Article"]

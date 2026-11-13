@@ -1,6 +1,0 @@
-{
-    "python.defaultInterpreterPath": "D:\\Pranali\\projects\\nyaya_ai\\venv\\Scripts\\python.exe",
-    "python.analysis.extraPaths": [
-        "./src"
-    ]
-}

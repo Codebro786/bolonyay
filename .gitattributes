@@ -1,0 +1,4 @@
+# Prebuilt legal index: store byte-for-byte (no line-ending conversion or diffs).
+index/** binary
+# Official legal PDFs
+data/*.pdf binary

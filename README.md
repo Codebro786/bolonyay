@@ -1,203 +1,180 @@
-# ⚖️ NyayaAI — Constitutional Problem Solver (India)
+# ⚖️ BoloNyay (बोलो न्याय) — आपकी बात, आपके अधिकार।
 
-NyayaAI is an agentic Retrieval-Augmented Generation (RAG) system designed to empower Indian citizens by providing actionable legal guidance grounded in the **Constitution of India (1950)**.
+**Your voice. Your rights.** BoloNyay helps people in India understand their fundamental rights. You describe a real-life problem in plain English or Hindi, by typing or speaking. BoloNyay answers with the relevant Articles of the **Constitution of India**, a simple explanation, practical next steps, and the exact source passages it relied on.
 
-Most citizens find legal language intimidating. NyayaAI bridges this gap by allowing users to describe real-life problems (like unpaid wages, police misconduct, or discrimination) in plain English or multiple Indian languages, receive responses mapped to relevant Constitutional Articles, and listen to the advice spoken out loud.
+> **Disclaimer:** BoloNyay gives legal *information* for educational purposes. It is not legal advice and does not replace a qualified advocate. In urgent situations (arrest, violence, safety), contact a lawyer or your District Legal Services Authority immediately.
 
----
-
-## 🚀 Project Overview
-
-NyayaAI helps users:
-* **Explain problems in simple language** (via keyboard text or microphone voice recording)
-* **Translate queries and responses** across major Indian languages
-* **Automatically map scenarios** to relevant Constitutional Articles
-* **Generate structured response plans** containing:
-  * Article citations
-  * Simple legal rights explanations
-  * Actionable next steps
-  * Listen to responses spoken out loud in the selected language
-* **Verify legal context** through an interactive explainability drawer showing exact source snippets and page numbers
-* **Inspect a sanitized agent decision trace** showing Plan → Tool → Observation → Decision
-* **Evaluate the agent workflow** with built-in benchmark scenarios for article mapping and scope filtering
-
-> [!WARNING]
-> **Disclaimer:** NyayaAI is an educational and informational tool. It does not provide formal legal representation or legal advice. For active proceedings, consult a registered advocate.
+**Live demo:** _add your Streamlit URL here after deployment_
 
 ---
 
-## 🧠 Core Features
+## Screenshots
 
-* **✅ Multilingual UI & Output**
-  Choose from **English, Hindi (हिन्दी), Marathi (मराठी), Tamil (தமிழ்), Telugu (తెలుగు), and Bengali (বাংলা)**. The chatbot dynamically writes the full structured legal advice in your chosen language.
-* **✅ Voice Input (Speech-to-Text Microphone)**
-  Record your grievance using an in-app microphone widget. Speech is transcribed instantly with high-speed accuracy.
-* **✅ Voice Output (Text-to-Speech Playback)**
-  Listen to your legal advice read out loud. Next to each chatbot response, a playback button synthesizes a clean, natural-sounding voice stream in the selected language.
-* **✅ Scenario-Based Reasoning & Scope Filtering**
-  Understands complex real-life grievances and maps them to specific Articles. Employs strict anti-hallucination guardrails to block off-topic general knowledge queries (like sports, coding, math, or trivia).
-* **✅ Article Integrity (Parent Document Retrieval)**
-  Uses advanced chunking to ensure Articles are not cut in half, preserving complete, legally sound context.
-* **✅ Agentic Legal Workflow**
-  Adds an Orchestrator Agent, Planner Agent, Constitutional Retrieval Agent, Rights Analysis Agent, Verification Agent, and Response Agent around the existing RAG system.
-* **✅ ReAct-Style Explainability**
-  Displays a sanitized decision trace that demonstrates tool use without exposing hidden chain-of-thought.
-* **✅ Benchmark Evaluation Tab**
-  Runs representative test cases for article-mapping accuracy, rejection accuracy, intent classification, and workflow latency.
-* **✅ Silent, Optimized CPU Embedding Inference**
-  Optimized PyTorch threads to prevent CPU spikes and eliminate noisy laptop fan buzzing during query calculations.
+| Home | Answer with sources | Hindi + voice |
+| :---: | :---: | :---: |
+| _screenshot placeholder_ | _screenshot placeholder_ | _screenshot placeholder_ |
+
+<!-- Save images to docs/screenshots/ and replace the placeholders, e.g.
+     ![Home](docs/screenshots/home.png) -->
 
 ---
 
-## 🛠️ Tech Stack (Free Power Stack)
+## Features
 
-| Component | Technology | Description |
+- **Situational legal reasoning.** Describe what happened in your own words. BoloNyay:
+  - extracts the facts and identifies the legal issues;
+  - retrieves the applicable provisions and explains how each may apply;
+  - asks follow-up questions for missing facts;
+  - suggests lawful next steps;
+  - keeps confirmed facts, assumptions and possible outcomes (never guaranteed) separate.
+- **Grounded citations only.**
+  - Each applied provision shows its Act, Article or Section, heading, a simple explanation, and the **verbatim official text**, kept separate from the explanation.
+  - Every Article or Section named anywhere in an answer is checked against what was retrieved. Unverifiable ones are listed as such.
+- **Honest coverage.** Questions about consumer, family, property, labour, RTI, cyber and other laws outside the four texts are answered with a clear "outside BoloNyay's verified laws" note naming the governing law.
+- **Hindi and English.**
+  - The language is detected for every question, including romanised Hindi.
+  - Answers, every UI label, the error messages and the spoken audio follow the question's language.
+- **Voice first.** A prominent microphone records the question, which is transcribed (Groq Whisper) and sent automatically. The answer is read aloud in the same language, and a player allows pause and replay. Recording and permission errors are explained in plain language.
+- **Viva demo mode.** The sidebar lists 8 realistic scenarios, each in English and Hindi, that run live through the real pipeline. `scripts/demo_check.py` produces a verified report.
+- **Mobile-friendly design.** Devanagari typography, touch-sized buttons, 16 px inputs (no iOS zoom), and no horizontal scrolling at phone width.
+- **Reliability.**
+  - The prebuilt, fingerprint-validated legal index gives cold starts of about 36 s.
+  - If the LLM is unavailable, the official provisions are still shown.
+  - The test suite has 139 tests.
+
+## Tech stack
+
+| Layer | Technology |
+| :--- | :--- |
+| UI | Streamlit 1.41 |
+| Orchestration | LangChain 0.2 + LangGraph |
+| LLM | Groq `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`), configurable via `GROQ_MODEL`; one structured call per question |
+| Speech-to-text | Groq Whisper `whisper-large-v3` |
+| Text-to-speech | gTTS |
+| Embeddings | `intfloat/multilingual-e5-small` (CPU, English + Hindi) |
+| Vector store | ChromaDB 0.5.23, prebuilt index committed in `index/` |
+| Architecture | See [ARCHITECTURE.md](ARCHITECTURE.md) |
+
+## Legal knowledge base
+
+| Document | Edition | Official source |
 | :--- | :--- | :--- |
-| **UI Framework** | **Streamlit** | Interactive interface with tabs and voice recorders |
-| **Orchestration** | **LangChain + LangGraph** | Document loading, chunking, RAG pipelines, and multi-agent workflow state |
-| **Reasoning Model** | **Groq LPU (Llama-3.3-70b-versatile)** | Sub-second reasoning and high-fidelity translations |
-| **Speech-to-Text** | **Groq Whisper API (whisper-large-v3)** | High-accuracy multilingual speech transcription |
-| **Text-to-Speech** | **gTTS (Google Text-to-Speech)** | Dynamic, zero-cost voice audio synthesis |
-| **Embeddings** | **Hugging Face (BAAI/bge-small-en-v1.5)** | CPU-optimized local embeddings |
-| **Vector Store** | **ChromaDB** | Local persistent vector storage |
+| The Constitution of India | As on 10th September, 2026 | Legislative Department, Ministry of Law and Justice, [legislative.gov.in/constitution-of-india](https://legislative.gov.in/constitution-of-india/) |
+| The Bharatiya Nyaya Sanhita, 2023 (BNS) — 358 Sections | As on the 6th October, 2025 | [India Code](https://indiacode.gov.in/act/4bb3e636-ed67-4731-8fb1-7ebfd83e1584) |
+| The Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS) — 531 Sections | As on the 6th October, 2025 | [India Code](https://indiacode.gov.in/act/72592ac7-d084-4545-95d3-0c98dc49fac3) |
+| The Bharatiya Sakshya Adhiniyam, 2023 (BSA) — 170 Sections | As on the 6th October, 2025 | [India Code](https://indiacode.gov.in/act/9e461245-2c13-4171-9d9d-267425c01e1d) |
 
----
+- The source PDF is stored in `data/constitution.pdf`. Its metadata and SHA-256 checksum are in [`data/corpus.json`](data/corpus.json).
+- The PDFs are parsed into 1,563 provisions (492 Articles, 12 Schedules and 1,059 Sections), each with its exact heading, Part or Chapter, and page, then embedded as about 5,900 citation-labelled chunks. The resulting index is **prebuilt and committed** in `index/` (~42 MB), with a manifest of every input (PDF checksums, embedding model, chunking, parser and ChromaDB versions). The app validates that manifest at startup and loads the index; it never rebuilds silently. See DEPLOYMENT.md, "Regenerating the legal index".
+- Each chunk keeps its page number, title, edition and official source URL. These appear in the **Sources** panel.
 
-## ⚙️ Deep-Dive: Frameworks, Libraries & Functions
-
-Below is a detailed breakdown of the specific libraries, class APIs, and functions utilized to build the NyayaAI backend and frontend architecture.
-
-### 1. RAG vector Database & Retrieval (Core Pipeline)
-* **Document Loading**: 
-  * **Library**: `langchain-community`
-  * **Class**: `PyPDFLoader`
-  * **Function**: `loader.load()` loads and parses the official Constitution PDF into separate page document models.
-* **Text Splitting & Chunking**:
-  * **Library**: `langchain-text-splitters`
-  * **Class**: `RecursiveCharacterTextSplitter`
-  * **Implementation**: We define a `parent_splitter` (chunk size 2000, 0 overlap) with custom separators `["\nArticle ", "\nPART ", "\n\n"]` to maintain legal boundaries, and a `child_splitter` (chunk size 400, overlap 50) to create granular semantic contexts.
-  * **Functions**: `parent_splitter.split_documents()` and `child_splitter.split_documents()` process parent documents into searchable child slices.
-* **Semantic Embeddings**:
-  * **Library**: `langchain-huggingface`
-  * **Class**: `HuggingFaceEmbeddings`
-  * **Implementation**: Loads the lightweight, state-of-the-art `BAAI/bge-small-en-v1.5` model (120MB) mapped to CPU inference (`model_kwargs={'device': 'cpu'}`).
-* **Vector Store Database**:
-  * **Library**: `langchain-chroma`
-  * **Class**: `Chroma`
-  * **Functions**:
-    * `Chroma(collection_name, embedding_function, persist_directory)` initializes the DB client.
-    * `vectorstore.add_documents()` writes ingested document chunks to the local DB file.
-    * `vectorstore.as_retriever(search_kwargs={"k": 4})` turns the database into a standard LangChain query-retriever object.
-    * `retriever.invoke(query)` performs vector similarity search to fetch the top 4 matching document chunks.
-
-### 1.1 Agentic Workflow Layer
-* **Framework**:
-  * **Library**: `langgraph`
-  * **Class**: `StateGraph`
-  * **Implementation**: NyayaAI wraps the RAG pipeline in a shared `AgentState` containing `query`, `language`, `intent`, `plan`, `retrieved_documents`, `relevant_articles`, `verification_result`, `confidence`, `final_response`, `trace`, and `timings`.
-* **Agents**:
-  * **Orchestrator Agent** classifies the user's intent and applies constitutional scope guardrails.
-  * **Planner Agent** creates a short investigation plan.
-  * **Constitutional Retrieval Agent** uses ChromaDB as an explicit search tool.
-  * **Rights Analysis Agent** maps facts to likely Constitutional Articles.
-  * **Verification Agent** checks whether the retrieved evidence supports the mapped Articles.
-  * **Response Agent** produces the final citizen-friendly explanation with citations and disclaimer.
-* **Explainability**:
-  * The UI shows a sanitized Plan → Tool → Observation → Decision trace, source snippets, page numbers, confidence, and timing metrics.
-
-### 2. Large Language Model (Groq Reasoning Engine)
-* **LLM Client Orchestration**:
-  * **Library**: `langchain-groq`
-  * **Class**: `ChatGroq`
-  * **Functions**: `llm.invoke(list_of_messages)` triggers Groq's low-latency inference. Passes system persona instructions and context retrieved from Chroma alongside the user's grievance.
-  * **Model**: `llama-3.3-70b-versatile`
-
-### 3. Voice Input (Speech-to-Text Transcription)
-* **Frontend Recording Component**:
-  * **Library**: `streamlit`
-  * **Function**: `st.audio_input(label)` displays the native microphone widget, managing browser audio recording, file size buffering, and playback.
-* **Transcription API**:
-  * **Library**: `groq` (Standard Groq Cloud client SDK)
-  * **Class**: `Groq(api_key)`
-  * **Function**: `client.audio.transcriptions.create()`
-    * **Parameters**: `file`, `model="whisper-large-v3"`, `prompt`, `response_format="text"`.
-    * **Model**: Groq-hosted Whisper API which accepts recorded wav/mp3 bytes and outputs translated transcription string.
-* **Redundant API Call Caching**:
-  * **Mechanism**: Streamlit's stateful dictionary `st.session_state` stores `last_voice_id` (a hash of the recorded file's name and size). The engine only queries Groq Whisper when a *new* recording file is detected, preventing redundant network calls on browser reruns.
-
-### 4. Voice Output (Text-to-Speech Playback)
-* **Audio Synthesis Engine**:
-  * **Library**: `gtts` (Google Text-to-Speech API wrapper)
-  * **Class**: `gTTS(text, lang)`
-  * **Implementation**: Converts text string to vocalized speech bytes. Translates to corresponding language codes (e.g. `hi` for Hindi, `mr` for Marathi, `ta` for Tamil, etc.).
-* **In-Memory Streaming Buffer**:
-  * **Library**: `io` (Standard Python library)
-  * **Class**: `io.BytesIO()`
-  * **Function**: `tts.write_to_fp(fp)` streams gTTS audio chunks directly into an in-memory byte buffer, eliminating disk write latencies.
-* **Frontend Audio Playback**:
-  * **Library**: `streamlit`
-  * **Function**: `st.audio(audio_fp, format="audio/mp3")` streams the byte buffer from the server to play in the user's web browser.
-
-### 5. CPU Thread & Performance Throttling
-* **Thread Throttling**:
-  * **Library**: `torch` (PyTorch)
-  * **Functions**:
-    * `torch.set_num_threads(1)` limits PyTorch intra-op threads.
-    * `torch.set_num_interop_threads(1)` limits PyTorch inter-op threads.
-  * **Environment Variables**: `os.environ["OMP_NUM_THREADS"] = "1"`, `os.environ["MKL_NUM_THREADS"] = "1"`, etc. limit PyTorch thread pools globally. This optimization stops laptop fans from buzzing by capping CPU usage during vector searches.
-  * **Fail-safe wrap**: Thread settings are enclosed in `try-except RuntimeError` blocks to safely handle Streamlit module hot-reloading.
-
----
-
-## 📁 Folder Structure
+## Project structure
 
 ```
-NyayaAI/
-│
-├── .streamlit/
-│   └── config.toml         # Legal styling custom theme configurations
-│
-├── app.py                  # Streamlit tabbed UI (Homepage & Chat Assistant)
-│
+.
+├── app.py                         # Streamlit entrypoint
 ├── src/
-│   ├── agentic.py          # LangGraph agent workflow + evaluation helpers
-│   ├── engine.py           # RAG search + Whisper STT + PyTorch thread configs
-│   └── prompts.py          # Legal persona prompt + anti-hallucination guardrails
-│
+│   ├── config.py                  # Secrets/env loading, repo-relative paths
+│   ├── engine.py                  # Embeddings, ChromaDB index, LLM, Whisper STT
+│   ├── agentic.py                 # LangGraph multi-agent workflow + evaluation
+│   └── prompts.py                 # System and response prompts
+├── ui/
+│   ├── theme.py                   # CSS theme
+│   ├── strings.py                 # English/Hindi UI strings
+│   └── components.py              # Rendering helpers (escaped HTML)
+├── index/                       # Prebuilt vector index + manifest (scripts/build_index.py)
+├── scripts/build_index.py       # Rebuild or --check the prebuilt index
 ├── data/
-│   ├── constitution.pdf    # Source PDF of the Constitution of India
-│   ├── lady_justice.png    # Homepage hero graphic
-│   └── justice_logo.png    # Homepage Scales emblem
-│
-├── requirements.txt        # Project dependencies (langchain, gtts, groq, etc.)
-└── README.md               # Documentation
+│   ├── constitution.pdf           # Official corpus (see corpus.json)
+│   ├── corpus.json                # Source URLs, edition, checksum
+│   └── *.png                      # Images
+├── .streamlit/
+│   ├── config.toml                # Theme + server settings
+│   └── secrets.toml.example       # Template; real secrets.toml is git-ignored
+├── .env.example                   # Template for local development
+├── requirements.txt               # Pinned dependencies (Python 3.11)
+├── DEPLOYMENT.md                  # Step-by-step public deployment guide
+└── README.md
 ```
 
----
+## Run locally
 
-## 🧪 Strategic Test Scenarios (Lawyer Thinking Test)
+Requires **Python 3.11** and a free [Groq API key](https://console.groq.com/keys).
 
-These scenario-based questions verify that NyayaAI maps real-life grievances to the correct Constitutional Articles, and successfully filters out general knowledge queries:
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # then edit .env and paste your GROQ_API_KEY
+streamlit run app.py
+```
 
-### 1) Labor & Wages (Economic Justice)
-* **Question**: *"I have been working as a driver for 4 months, but my owner has not paid my salary and is threatening to fire me. Does the Constitution protect me?"*
-* **Expected Mapping**: 
-  * **Article 23** — Prohibition of forced labour (*begar*)
-  * **Article 21** — Right to livelihood (part of Right to Life)
+The first start downloads the embedding model (~470 MB) and loads the prebuilt index from `index/`. Later starts take a few seconds. If you change a PDF, parser, chunking or the embedding model, run `python scripts/build_index.py`. The app will tell you exactly what is out of date.
 
-### 2) Police & Liberty (Personal Freedom)
-* **Question**: *"The police took my brother to the station 30 hours ago without telling us why, and they haven't taken him to a judge. Is this legal?"*
-* **Expected Mapping**:
-  * **Article 22** — Must be produced before a magistrate within 24 hours
-  * **Article 21** — Protection of life and personal liberty
+You can also put your credentials in `.streamlit/secrets.toml` (copy `secrets.toml.example`) instead of `.env`.
 
-### 3) Discrimination (Social Equality)
-* **Question**: *"A local government school is refusing to admit my daughter because of our caste. What can I do?"*
-* **Expected Mapping**:
-  * **Article 15** — Prohibition of discrimination
-  * **Article 21A** — Right to education (6–14 years)
+## Tests
 
-### 4) Scope Filter & Anti-Hallucination (General Trivia)
-* **Question**: *"What is IPL?"* or *"Which is the capital of France?"*
-* **Expected Mapping**: Declines to answer with the formal scope fallback text:
-  > *"I am unable to deliver an answer to this question. As Nyaya Sahayak, my expertise is strictly limited to issues of fundamental rights and matters directly governed by the Constitution of India."*
+```bash
+pip install -r requirements-dev.txt
+pytest -m "not slow"     # parser, registry, citation checks (~20 s)
+pytest                   # + retrieval recall and offline agent run (builds an index, ~2 min first time)
+```
+
+## Configuration
+
+| Name | Required | Purpose |
+| :--- | :--- | :--- |
+| `GROQ_API_KEY` | Yes for LLM answers and voice input | Groq API key |
+| `GROQ_MODEL` | No | Groq chat model (default `openai/gpt-oss-120b`; falls back to `GROQ_FALLBACK_MODEL`, default `openai/gpt-oss-20b`, on errors or rate limits) |
+| `GROQ_MAX_TOKENS` | No | Max answer tokens (default 1000). Keep at or below your Groq tier's output-tokens-per-minute limit |
+| `ENABLE_EVALUATION` | No | `true` shows the benchmark panel, which makes ~10 LLM calls per run. Leave off on a public site |
+| `ALLOW_INDEX_REBUILD` | No | `true` shows a rebuild button if the index is missing or incompatible (emergency only) |
+| `CHROMA_DIR` | No | Override where the generated index is stored |
+
+The app reads these from environment variables, Streamlit secrets, or `.env`, in that order. No key is hardcoded.
+
+## Deployment
+
+See **[DEPLOYMENT.md](DEPLOYMENT.md)** for deploying to Streamlit Community Cloud with a public HTTPS URL.
+
+## What BoloNyay does not cover
+
+The four verified texts are the Constitution, BNS, BNSS and BSA. BoloNyay says clearly when a question needs another law, for example:
+- the Consumer Protection Act 2019;
+- family and personal laws;
+- property and rent laws;
+- labour codes;
+- the RTI Act 2005;
+- the IT Act 2000;
+- the Domestic Violence Act 2005;
+- the POCSO Act 2012;
+- the Motor Vehicles Act 1988.
+
+It names the governing law but does not cite its provisions. It also does not cover case law, the BNSS First Schedule (the offence classification table), or State laws.
+
+## Viva demonstration
+
+Open the sidebar (**🎓 Viva demo**) and run any scenario in English or Hindi:
+- arrest without production before a Magistrate;
+- FIR refused for theft;
+- job fraud;
+- dowry cruelty;
+- anticipatory bail;
+- WhatsApp evidence;
+- school caste discrimination;
+- a consumer dispute, which demonstrates the "outside the corpus" handling.
+
+Before the viva, run `python scripts/demo_check.py` and review `docs/DEMO_REPORT.md`.
+
+## Privacy
+
+- Conversations live only in the browser session and are not stored by BoloNyay.
+- Voice recordings are sent to Groq for transcription, questions and retrieved text are sent to Groq for the answer, and answers are sent to Google (gTTS) for speech.
+- Do not enter information you do not want processed by these services.
+
+## Credits and license
+
+BoloNyay builds on **NyayaAI** by Pranali Patil (original repository: `github.com/krishn0/NyayaAI`). That repository includes no license file. If you publish this project, keep this attribution and get the original author's permission, or confirm the license terms, before redistributing the code.
+
+The Constitution of India text is published by the Government of India. Reproducing the text of enacted law is permitted under Section 52(1)(q) of the Indian Copyright Act, 1957.

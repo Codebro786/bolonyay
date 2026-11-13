@@ -1,0 +1,79 @@
+{
+  "fingerprint": "841ced667001a371b2d139223f15887a0b23c297669994c1eb1028ffae3dd3fa",
+  "components": {
+    "schema_version": 1,
+    "documents": [
+      {
+        "id": "bns",
+        "file": "bns_2023.pdf",
+        "sha256": "d4449e9995b21fd52627811d08f9d21feda6a3678b7e5355b651242d152167f5",
+        "parser": "india_code_act"
+      },
+      {
+        "id": "bnss",
+        "file": "bnss_2023.pdf",
+        "sha256": "572c79880b9f8effc8fa6e39b864101835a0fb5d85b194b90a99d170121a0562",
+        "parser": "india_code_act"
+      },
+      {
+        "id": "bsa",
+        "file": "bsa_2023.pdf",
+        "sha256": "554b2b4ae3d9f09bf31e6e1ba2b2cb8a4e7f4f5ffd6f3156736752cbbce116d5",
+        "parser": "india_code_act"
+      },
+      {
+        "id": "coi",
+        "file": "constitution.pdf",
+        "sha256": "c2e0f5f7a670d362038190d6792a688a37c25b3918b62f924cb7fe7444ae2608",
+        "parser": "constitution"
+      }
+    ],
+    "parser_version": 3,
+    "embedding_model": "intfloat/multilingual-e5-small",
+    "chunking": {
+      "version": 1,
+      "chars": 420,
+      "overlap": 80
+    },
+    "collection": "nyaya_legal_db",
+    "hnsw": {
+      "hnsw:space": "cosine",
+      "hnsw:construction_ef": 200,
+      "hnsw:search_ef": 200,
+      "hnsw:M": 32
+    },
+    "chromadb": "0.5.23",
+    "chroma_hnswlib": "0.7.6"
+  },
+  "stats": {
+    "chunks": 5866,
+    "provisions": 1563,
+    "per_source": {
+      "coi": {
+        "provisions": 504,
+        "chunks": 2224
+      },
+      "bns": {
+        "provisions": 358,
+        "chunks": 1226
+      },
+      "bnss": {
+        "provisions": 531,
+        "chunks": 1910
+      },
+      "bsa": {
+        "provisions": 170,
+        "chunks": 506
+      }
+    },
+    "build_seconds": 246.3
+  },
+  "built_at": "2026-11-13T23:40:59+0530",
+  "built_with": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "torch": "2.2.2+cpu",
+    "sentence_transformers": "2.7.0",
+    "langchain_chroma": "0.1.4"
+  }
+}

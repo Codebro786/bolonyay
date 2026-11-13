@@ -1,3 +1,4 @@
+import logging
 import re
 import time
 from typing import Any, Dict, List, TypedDict
@@ -7,13 +8,26 @@ try:
 except ImportError:  # Allows the app to run before requirements are installed.
     END = START = StateGraph = None
 
-from .prompts import AGENTIC_RESPONSE_PROMPT, SYSTEM_PROMPT
+from .coverage import unsupported_areas
+from .language import LANG_EN, lang_code
+from .reasoning import build_messages, evidence_only_analysis, parse_analysis, to_markdown
 
 
-OUT_OF_SCOPE_RESPONSE = (
-    "I am unable to deliver an answer to this question. As Nyaya Sahayak, my expertise is strictly "
-    "limited to issues of fundamental rights and matters directly governed by the Constitution of India."
-)
+OUT_OF_SCOPE_RESPONSES = {
+    "en": ("I am unable to deliver an answer to this question. BoloNyay only covers the Constitution of India "
+           "and India's criminal laws: the Bharatiya Nyaya Sanhita (BNS), the Bharatiya Nagarik Suraksha Sanhita "
+           "(BNSS) and the Bharatiya Sakshya Adhiniyam (BSA). Please describe a legal problem."),
+    "hi": ("मैं इस प्रश्न का उत्तर नहीं दे सकता। बोलो न्याय केवल "
+           "भारतीय संविधान और भारत के आपराधिक कानूनों — भारतीय न्याय संहिता (BNS), भारतीय नागरिक सुरक्षा संहिता (BNSS) और "
+           "भारतीय साक्ष्य अधिनियम (BSA) — से जुड़ी जानकारी देता है। कृपया अपनी कानूनी समस्या बताइए।"),
+}
+OUT_OF_SCOPE_RESPONSE = OUT_OF_SCOPE_RESPONSES["en"]
+GREETING_RESPONSE = {
+    "en": "Namaste! I am BoloNyay. Tell me what happened, in your own words, by typing or speaking. "
+          "I will find the relevant law in the Constitution, BNS, BNSS and BSA and explain what you can do.",
+    "hi": "नमस्ते! मैं बोलो न्याय हूँ। जो हुआ, अपने शब्दों में लिखकर या बोलकर बताइए। मैं संविधान, BNS, BNSS और BSA में "
+          "संबंधित कानून खोजकर बताऊँगा कि आप क्या कर सकते हैं।",
+}
 
 
 OFF_TOPIC_KEYWORDS = {
@@ -74,19 +88,6 @@ def is_off_topic_query(query: str) -> bool:
     return any(keyword in normalized for keyword in OFF_TOPIC_KEYWORDS)
 
 
-ARTICLE_HINTS = {
-    "Article 14": ["equality", "equal protection", "arbitrary", "unfair treatment"],
-    "Article 15": ["caste", "religion", "race", "sex", "gender", "discrimination", "admission"],
-    "Article 19": ["speech", "expression", "assembly", "association", "movement"],
-    "Article 20": ["conviction", "punishment", "criminal", "double jeopardy"],
-    "Article 21": ["life", "liberty", "livelihood", "dignity", "salary", "wage"],
-    "Article 21A": ["education", "school", "child", "admission"],
-    "Article 22": ["police", "detained", "arrest", "custody", "magistrate", "24 hours", "judge"],
-    "Article 23": ["forced labour", "forced labor", "begar", "salary", "wage", "unpaid"],
-    "Article 24": ["child labour", "factory", "hazardous"],
-    "Article 25": ["religion", "faith", "worship"],
-    "Article 32": ["supreme court", "writ", "remedy"],
-}
 
 
 class AgentState(TypedDict, total=False):
@@ -100,6 +101,8 @@ class AgentState(TypedDict, total=False):
     sources: List[Dict[str, Any]]
     relevant_articles: List[str]
     analysis: str
+    citation_check: Dict[str, Any]
+    legal_analysis: Dict[str, Any]
     verification_result: str
     confidence: int
     final_response: str
@@ -147,6 +150,9 @@ class NyayaAgentWorkflow:
             "plan": state.get("plan", []),
             "articles": state.get("relevant_articles", []),
             "verification": state.get("verification_result", "Not verified"),
+                "citation_check": state.get("citation_check", {}),
+                "legal_analysis": state.get("legal_analysis"),
+                "language": state.get("language", LANG_EN),
             "confidence": state.get("confidence", 0),
             "timings": state.get("timings", {}),
             "progress_steps": state.get("progress_steps", []),
@@ -218,6 +224,9 @@ class NyayaAgentWorkflow:
                 "plan": state.get("plan", []),
                 "articles": state.get("relevant_articles", []),
                 "verification": state.get("verification_result", "Not verified"),
+                "citation_check": state.get("citation_check", {}),
+                "legal_analysis": state.get("legal_analysis"),
+                "language": state.get("language", LANG_EN),
                 "confidence": state.get("confidence", 0),
                 "timings": state.get("timings", {}),
                 "progress_steps": state.get("progress_steps", []),
@@ -323,15 +332,15 @@ class NyayaAgentWorkflow:
             self._record_timing(state, "retrieval", started_at)
             return state
 
-        retrieved_docs = self.engine.retriever.invoke(state["query"])
-        state["retrieved_docs"] = retrieved_docs
-        state["sources"] = self._format_sources(retrieved_docs)
-        pages = [str(source["page"]) for source in state["sources"]]
+        evidence = self.engine.retrieve_provisions(state["query"])
+        state["retrieved_docs"] = evidence
+        state["sources"] = [item.to_source(index) for index, item in enumerate(evidence, start=1)]
+        found = "; ".join(f"{item.citation} ({item.via})" for item in evidence)
         self._add_trace(
             state,
-            "Constitutional Retrieval Agent",
-            "Search Constitution vector store with ChromaDB.",
-            f"Retrieved {len(retrieved_docs)} snippets from page(s): {', '.join(pages) or 'Unknown'}",
+            "Legal Retrieval Agent",
+            "Look up cited provisions, topic matches and semantically similar provisions in the official text.",
+            f"Retrieved {len(evidence)} provision(s): {found or 'none'}",
             "Send evidence to rights analysis agent",
         )
         self._record_timing(state, "retrieval", started_at)
@@ -350,11 +359,8 @@ class NyayaAgentWorkflow:
             self._record_timing(state, "analysis", started_at)
             return state
 
-        text = " ".join([doc.page_content for doc in state.get("retrieved_docs", [])])
-        articles = self._extract_articles(text)
-        hinted_articles = self._hint_articles(state["query"])
-        merged_articles = self._merge_articles(hinted_articles + articles)
-        state["relevant_articles"] = merged_articles[:5]
+        in_force = [item for item in state.get("retrieved_docs", []) if item.provision.status != "omitted"]
+        state["relevant_articles"] = self._merge_articles([item.label for item in in_force])[:5]
         state["analysis"] = (
             f"The query appears to involve {state.get('intent', 'constitutional rights')}. "
             f"Likely relevant Articles: {', '.join(state['relevant_articles']) or 'not clear from retrieval'}."
@@ -382,22 +388,24 @@ class NyayaAgentWorkflow:
             self._record_timing(state, "verification", started_at)
             return state
 
-        evidence_text = " ".join([source["content"] for source in state.get("sources", [])]).lower()
+        retrieved = {item.label: item for item in state.get("retrieved_docs", [])}
         supported_articles = [
-            article
-            for article in state.get("relevant_articles", [])
-            if article.lower() in evidence_text or self._article_number(article) in evidence_text
+            article for article in state.get("relevant_articles", [])
+            if article in retrieved and retrieved[article].provision.text.strip()
         ]
+        omitted = [label for label, item in retrieved.items() if item.provision.status == "omitted"]
         state["verification_result"] = (
-            f"Evidence supported for: {', '.join(supported_articles)}"
+            f"Official text retrieved for: {', '.join(supported_articles)}"
             if supported_articles
-            else "Retrieved evidence is related, but exact Article labels were not explicit in the snippets."
+            else "No in-force provision matched this question in the official text."
         )
+        if omitted:
+            state["verification_result"] += f" (omitted, not in force: {', '.join(omitted)})"
         state["confidence"] = min(95, 55 + (len(supported_articles) * 12) + (len(state.get("sources", [])) * 4))
         self._add_trace(
             state,
             "Verification Agent",
-            "Check whether generated legal claims are grounded in retrieved Constitution snippets.",
+            "Check whether generated legal claims are grounded in the retrieved official legal texts.",
             state["verification_result"],
             "Generate final answer" if supported_articles else "Generate cautious answer with source caveat",
         )
@@ -406,62 +414,52 @@ class NyayaAgentWorkflow:
 
     def response_agent(self, state: AgentState) -> AgentState:
         started_at = time.perf_counter()
+        language = state.get("language", LANG_EN)
+        code = lang_code(language)
         if state.get("is_greeting"):
-            state["final_response"] = (
-                "Hello. I am NyayaAI, your Constitutional assistant. Tell me what happened, "
-                "and I will help identify relevant rights, Articles, sources, and practical next steps."
-            )
+            state["final_response"] = GREETING_RESPONSE[code]
             self._record_timing(state, "generation", started_at)
             return state
         if not state.get("in_scope"):
-            state["final_response"] = OUT_OF_SCOPE_RESPONSE
+            state["final_response"] = OUT_OF_SCOPE_RESPONSES[code]
             self._record_timing(state, "generation", started_at)
             return state
 
-        context = "\n\n".join([source["content"] for source in state.get("sources", [])])
-        lang_instruction = ""
-        if state.get("language") and state["language"] != "English":
-            lang_instruction = (
-                f"\n\nWrite the entire response in {state['language']}. Keep official Article numbers in English."
-            )
-        prompt = AGENTIC_RESPONSE_PROMPT.format(
-            context=context,
-            intent=state.get("intent", "Constitutional rights"),
-            plan="\n".join([f"- {item}" for item in state.get("plan", [])]),
-            articles=", ".join(state.get("relevant_articles", [])) or "Use only supported Articles from context",
-            verification=state.get("verification_result", "Verification pending"),
-        )
+        evidence = state.get("retrieved_docs", [])
+        unsupported = unsupported_areas(state["query"])
         if self.engine.llm is None:
-            state["final_response"] = self.engine._fallback_response(
-                state["query"],
-                state.get("sources", []),
-                language=state.get("language", "English"),
-                articles=state.get("relevant_articles", []),
-                verification=state.get("verification_result"),
-            )
+            analysis = evidence_only_analysis(evidence, language, unsupported, reason="no_llm")
         else:
             try:
-                response = self.engine.llm.invoke(
-                    [
-                        ("system", SYSTEM_PROMPT.format(context=context) + lang_instruction),
-                        ("human", prompt + f"\n\nUser problem: {state['query']}"),
-                    ]
-                )
-                state["final_response"] = response.content
-            except Exception:
-                state["final_response"] = self.engine._fallback_response(
-                    state["query"],
-                    state.get("sources", []),
-                    language=state.get("language", "English"),
-                    articles=state.get("relevant_articles", []),
-                    verification=state.get("verification_result"),
-                )
+                response = self.engine.llm.invoke(build_messages(state["query"], language, evidence, unsupported))
+                analysis = parse_analysis(response.content, evidence, language, self.engine.sources,
+                                          store=self.engine.store, unsupported=unsupported)
+            except Exception as exc:
+                # Usually a rate limit or transient API error; never log credentials.
+                logging.warning("LLM request failed (%s); showing retrieved provisions only.", type(exc).__name__)
+                analysis = evidence_only_analysis(evidence, language, unsupported, reason="busy")
+
+        state["legal_analysis"] = analysis.to_dict()
+        state["final_response"] = to_markdown(analysis)
+        verified = [a.label for a in analysis.applicable] + [r["label"] for r in analysis.related if r["verified"]]
+        state["citation_check"] = {
+            "cited": verified + analysis.unverified_citations,
+            "verified": verified,
+            "unverified": list(analysis.unverified_citations),
+        }
+        if analysis.unverified_citations:
+            state["verification_result"] += (
+                f" | Cited without retrieved official text: {', '.join(analysis.unverified_citations)}"
+            )
         self._add_trace(
             state,
-            "Response Agent",
-            "Prepare the citizen-facing answer.",
-            "Generated final response from verified retrieved evidence.",
-            "Return answer, citations, metrics, and trace",
+            "Reasoning & Citation Checker",
+            "Extract facts and issues, apply retrieved provisions, and validate every citation.",
+            (f"Applied: {', '.join(a.label for a in analysis.applicable) or 'none'}; "
+             f"follow-up questions: {len(analysis.missing_facts)}; "
+             f"unverified: {', '.join(analysis.unverified_citations) or 'none'}; "
+             f"outside corpus: {len(analysis.not_covered)}"),
+            "Ask follow-up questions" if analysis.needs_follow_up else "Return grounded answer",
         )
         self._record_timing(state, "generation", started_at)
         return state
@@ -521,7 +519,7 @@ class NyayaAgentWorkflow:
             },
             {
                 "id": "retrieve",
-                "label": "Searching the Constitution",
+                "label": "Searching official legal texts",
                 "status": "pending",
                 "runner": self.retrieval_agent,
             },
@@ -586,21 +584,6 @@ class NyayaAgentWorkflow:
         graph.add_edge("responder", END)
         return graph.compile()
 
-    def _format_sources(self, docs) -> List[Dict[str, Any]]:
-        sources = []
-        for idx, doc in enumerate(docs):
-            page_num = doc.metadata.get("page", 0) + 1 if "page" in doc.metadata else "Unknown"
-            source_file = doc.metadata.get("source", "constitution.pdf").split("/")[-1]
-            sources.append(
-                {
-                    "id": idx + 1,
-                    "content": doc.page_content,
-                    "source": source_file,
-                    "page": page_num,
-                }
-            )
-        return sources
-
     def _classify_intent(self, query: str) -> str:
         if any(word in query for word in ["police", "detained", "arrest", "custody", "magistrate"]):
             return "Police detention and personal liberty"
@@ -613,20 +596,6 @@ class NyayaAgentWorkflow:
         if any(word in query for word in ["speech", "expression", "protest"]):
             return "Freedom of speech and expression"
         return "Constitutional rights inquiry"
-
-    def _extract_articles(self, text: str) -> List[str]:
-        matches = re.findall(r"\bArticle\s+([0-9]+[A-Z]?)\b", text, flags=re.IGNORECASE)
-        return self._merge_articles([f"Article {match.upper()}" for match in matches])
-
-    def _hint_articles(self, query: str) -> List[str]:
-        query = query.lower()
-        articles = []
-        direct_mentions = re.findall(r"\barticle\s+([0-9]+[a-z]?)\b", query, flags=re.IGNORECASE)
-        articles.extend([f"Article {mention.upper()}" for mention in direct_mentions])
-        for article, hints in ARTICLE_HINTS.items():
-            if any(hint in query for hint in hints):
-                articles.append(article)
-        return articles
 
     def _merge_articles(self, articles: List[str]) -> List[str]:
         seen = set()

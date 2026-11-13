@@ -1,7 +1,20 @@
+
 [theme]
-primaryColor = "#B89C72"
-backgroundColor = "#FAF7F2"
-secondaryBackgroundColor = "#F3EFE9"
-textColor = "#1E1E1C"
-font = "serif"
 base = "light"
+primaryColor = "#1F4D3A"
+backgroundColor = "#FBF7EE"
+secondaryBackgroundColor = "#F1EADA"
+textColor = "#1E2A24"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+headless = true
+runOnSave = false
+# Voice recordings are capped in code at 20 MB (Groq limit is 25 MB).
+maxUploadSize = 25
+
+[browser]
+gatherUsageStats = false

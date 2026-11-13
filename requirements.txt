@@ -1,19 +1,41 @@
---extra-index-url https://download.pytorch.org/whl/cpu
+# BoloNyay — pinned to the versions verified locally on Python 3.11.
+# Streamlit Community Cloud: choose Python 3.11 under "Advanced settings".
 
+# CPU-only PyTorch wheel (avoids the ~2 GB CUDA build on the cloud host)
+--extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.2.2+cpu
+
+# UI
 streamlit==1.41.1
+
+# LLM orchestration / RAG
 langchain==0.2.17
-langgraph==0.2.76
+langchain-core==0.2.43
 langchain-community==0.2.19
+langchain-text-splitters==0.2.4
 langchain-groq==0.1.10
 langchain-chroma==0.1.4
 langchain-huggingface==0.0.3
-pypdf==4.3.1
-python-dotenv==1.0.1
+langgraph==0.2.76
+groq==0.37.1
+
+# Vector store + embeddings
+chromadb==0.5.23
+chroma-hnswlib==0.7.6   # writes the HNSW files in index/ — keep in sync with the prebuilt index
 sentence-transformers==2.7.0
 transformers==4.41.2
+tokenizers==0.19.1
+huggingface_hub==0.36.2
+numpy==1.26.4
 scikit-learn==1.4.2
+
+# Documents, voice, utilities
+pypdf==4.3.1
 gtts==2.5.3
+python-dotenv==1.0.1
+requests==2.34.2
+
+# Pins that keep chromadb's telemetry deps resolvable on Streamlit Cloud
 protobuf==4.25.8
 opentelemetry-api==1.27.0
 opentelemetry-sdk==1.27.0

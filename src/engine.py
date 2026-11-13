@@ -34,16 +34,155 @@ logging.getLogger("sentence_transformers").setLevel(logging.ERROR)
 logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
 # -----------------------------------------------------
 
-from dotenv import load_dotenv
+import hashlib
+import json
+import shutil
+import time
+from pathlib import Path
+
 import requests
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings 
 from langchain_groq import ChatGroq
 from langchain_chroma import Chroma
 from .prompts import SYSTEM_PROMPT
+from .config import BUNDLED_INDEX_DIR, CHROMA_DIR, DEFAULT_GROQ_FALLBACK_MODEL, DEFAULT_GROQ_MODEL, load_settings
+from .corpus.chunking import CHUNK_CHARS, CHUNK_OVERLAP, CHUNKING_VERSION, chunk_provision
+from .corpus.parsers import get_parser
+from .corpus.registry import sources_by_id, verify_source_file
+from .corpus.store import ProvisionStore
+from .embeddings import embedding_model_name, load_embeddings
+from .retrieval import ProvisionRetriever
 
-load_dotenv()
+load_settings()
+
+COLLECTION_NAME = "nyaya_legal_db"
+INDEX_MARKER = "index_fingerprint.json"
+PARSER_VERSION = 3  # bump when a parser changes so indexes rebuild
+# Chroma's default HNSW search breadth (ef=10) misses the true best match on
+# this corpus (e.g. Article 24 for a child-labour query), so search wider.
+HNSW_SETTINGS = {"hnsw:space": "cosine", "hnsw:construction_ef": 200, "hnsw:search_ef": 200, "hnsw:M": 32}
+# Groq's speech-to-text endpoint accepts files up to 25 MB on the free tier.
+MAX_AUDIO_BYTES = 20 * 1024 * 1024
+
+
+INDEX_SCHEMA_VERSION = 1  # bump when the manifest/collection layout changes
+
+
+class IndexUnavailableError(RuntimeError):
+    """The legal index is missing or does not match this code + corpus."""
+
+    def __init__(self, problems):
+        self.problems = list(problems)
+        super().__init__("Legal index unavailable: " + "; ".join(self.problems))
+
+
+def _package_version(name):
+    try:
+        from importlib.metadata import version
+        return version(name)
+    except Exception:
+        return "unknown"
+
+
+def index_components(sources, model_name):
+    """Everything an index depends on. Any change here invalidates the index."""
+    return {
+        "schema_version": INDEX_SCHEMA_VERSION,
+        "documents": [
+            {"id": s.id, "file": s.file, "sha256": s.sha256, "parser": s.parser}
+            for s in sorted(sources.values(), key=lambda s: s.id)
+        ],
+        "parser_version": PARSER_VERSION,
+        "embedding_model": model_name,
+        "chunking": {"version": CHUNKING_VERSION, "chars": CHUNK_CHARS, "overlap": CHUNK_OVERLAP},
+        "collection": COLLECTION_NAME,
+        "hnsw": HNSW_SETTINGS,
+        # Chroma's on-disk format and the HNSW binary files are version-specific.
+        "chromadb": _package_version("chromadb"),
+        "chroma_hnswlib": _package_version("chroma-hnswlib"),
+    }
+
+
+def fingerprint_of(components):
+    return hashlib.sha256(json.dumps(components, sort_keys=True).encode()).hexdigest()
+
+
+def compute_fingerprint(sources, model_name):
+    """Cheap to compute: no model or PDF is loaded."""
+    return fingerprint_of(index_components(sources, model_name))
+
+
+def describe_mismatch(stored, current):
+    """Human-readable list of components that differ between two manifests."""
+    problems = []
+    for key in sorted(set(stored) | set(current)):
+        if stored.get(key) != current.get(key):
+            if key == "documents":
+                old = {d["id"]: d for d in stored.get(key, [])}
+                for doc in current.get(key, []):
+                    before = old.get(doc["id"])
+                    if before is None:
+                        problems.append(f"source '{doc['id']}' is not in the index")
+                    elif before != doc:
+                        problems.append(f"source '{doc['id']}' changed (PDF checksum or parser)")
+                for missing in set(old) - {d["id"] for d in current.get(key, [])}:
+                    problems.append(f"index contains removed source '{missing}'")
+            else:
+                problems.append(f"{key}: index has {stored.get(key)!r}, code expects {current.get(key)!r}")
+    return problems or ["fingerprint mismatch"]
+
+
+def build_manifest(components, fingerprint, stats):
+    import platform
+    return {
+        "fingerprint": fingerprint,
+        "components": components,
+        "stats": stats,
+        "built_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "built_with": {
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "torch": _package_version("torch"),
+            "sentence_transformers": _package_version("sentence-transformers"),
+            "langchain_chroma": _package_version("langchain-chroma"),
+        },
+    }
+
+
+def read_marker(directory):
+    try:
+        return json.loads((Path(directory) / INDEX_MARKER).read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def restore_bundled_index(fingerprint, target=CHROMA_DIR, bundle=BUNDLED_INDEX_DIR):
+    """Copy the prebuilt index shipped in the repo into the writable index folder
+    when the local copy is missing/stale and the bundle matches this code + corpus.
+    Returns True if a copy was made."""
+    if read_marker(target).get("fingerprint") == fingerprint:
+        return False
+    if read_marker(bundle).get("fingerprint") != fingerprint:
+        return False
+    target = Path(target)
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(bundle, target)
+    return True
+
+
+def _groq_chat(model):
+    """A Groq chat client. Reasoning models (gpt-oss) get low reasoning effort so their
+    hidden reasoning does not consume the answer's output-token budget."""
+    kwargs = {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
+    return ChatGroq(
+        model=model,
+        api_key=os.getenv("GROQ_API_KEY"),
+        temperature=0.1,
+        # Some Groq models/tiers cap output tokens per minute; an unset max_tokens can
+        # exceed that and get every request rejected.
+        max_tokens=int(os.getenv("GROQ_MAX_TOKENS") or 1000),
+        model_kwargs=kwargs,
+    )
 
 
 @dataclass
@@ -84,13 +223,16 @@ class OpenRouterChat:
 
 
 class NyayaEngine:
-    def __init__(self):
-        # 1. Initialize Local Embeddings (No more 429 Errors!)
-        self.embeddings = HuggingFaceEmbeddings(
-            model_name="BAAI/bge-small-en-v1.5",
-            model_kwargs={'device': 'cpu'}
-        )
-        
+    def __init__(self, use_bundle=True):
+        # 0. Use the prebuilt index shipped in index/ when it matches (fast cold start).
+        self.sources = sources_by_id()
+        self.components = index_components(self.sources, embedding_model_name())
+        self.fingerprint = fingerprint_of(self.components)
+        self.restored_bundle = restore_bundled_index(self.fingerprint) if use_bundle else False
+
+        # 1. Local embedding model (still needed to embed each user question)
+        self.embeddings = load_embeddings()
+
         self.llm = None
         if os.getenv("OPENROUTER_API_KEY"):
             self.llm = OpenRouterChat(
@@ -98,57 +240,150 @@ class NyayaEngine:
                 model=os.getenv("OPENROUTER_MODEL")
             )
         elif os.getenv("GROQ_API_KEY"):
-            self.llm = ChatGroq(
-                model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-                temperature=0.1
-            )
-        
-        # 2. Setup Storage
-        self.vectorstore = Chroma(
-            collection_name="nyaya_legal_db",
+            primary = _groq_chat(os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL)
+            fallback_name = os.getenv("GROQ_FALLBACK_MODEL", DEFAULT_GROQ_FALLBACK_MODEL)
+            # If the primary model is rate-limited or fails, retry once on the fallback model.
+            self.llm = primary.with_fallbacks([_groq_chat(fallback_name)]) if fallback_name else primary
+
+        # 2. Setup Storage (repo-relative or CHROMA_DIR; never machine-specific)
+        CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+        self.vectorstore = self._open_vectorstore()
+
+        # 3. Provision store + retriever (populated by ensure_index)
+        self.store = ProvisionStore.load(CHROMA_DIR)
+        self._bind_retrievers()
+
+    def _open_vectorstore(self):
+        return Chroma(
+            collection_name=COLLECTION_NAME,
             embedding_function=self.embeddings,
-            persist_directory="./chroma_db"
+            persist_directory=str(CHROMA_DIR),
+            collection_metadata=HNSW_SETTINGS,
         )
-        
-        # 3. Setup Splitters
-        self.parent_splitter = RecursiveCharacterTextSplitter(
-            separators=["\nArticle ", "\nPART ", "\n\n"],
-            chunk_size=2000,
-            chunk_overlap=0
+
+    def _bind_retrievers(self):
+        self.retriever = self.vectorstore.as_retriever(search_kwargs={"k": 4})  # legacy chunk retriever
+        self.provision_retriever = ProvisionRetriever(self.vectorstore, self.store, self.sources)
+
+    # ------------------------------------------------------------------
+    # Legal corpus indexing
+    # ------------------------------------------------------------------
+
+    def index_count(self):
+        try:
+            return self.vectorstore._collection.count()
+        except Exception:
+            return 0
+
+    def index_status(self):
+        """Compare the index in CHROMA_DIR with what this code + corpus expect."""
+        manifest = read_marker(CHROMA_DIR)
+        expected = manifest.get("stats", {})
+        count = self.index_count()
+        problems = []
+        if not manifest:
+            problems.append("no index manifest found")
+        elif manifest.get("fingerprint") != self.fingerprint:
+            problems.extend(describe_mismatch(manifest.get("components", {}), self.components))
+        if manifest and count != expected.get("chunks"):
+            problems.append(f"vector store has {count} chunks, manifest says {expected.get('chunks')}")
+        if manifest and len(self.store) != expected.get("provisions"):
+            problems.append(f"provision store has {len(self.store)} provisions, manifest says {expected.get('provisions')}")
+        return {"valid": not problems, "problems": problems, "chunks": count, "provisions": len(self.store)}
+
+    def ensure_index(self, allow_rebuild=False, progress=None):
+        """Load the validated index. Never rebuilds unless `allow_rebuild` is True.
+
+        A full build takes minutes (estimated 15–25 on Streamlit Cloud), so a
+        missing or incompatible index raises IndexUnavailableError with the exact
+        reason instead of silently starting one.
+        """
+        status = self.index_status()
+        if status["valid"]:
+            origin = "prebuilt index (index/)" if self.restored_bundle else "existing local index"
+            return {"rebuilt": False, "origin": origin, "chunks": status["chunks"], "provisions": status["provisions"]}
+        if not allow_rebuild:
+            raise IndexUnavailableError(status["problems"])
+        return self.build_index(progress=progress)
+
+    def build_index(self, progress=None):
+        """Parse every registered source and build the index + manifest from scratch."""
+        started = time.perf_counter()
+        try:
+            self.vectorstore.delete_collection()
+        except Exception:
+            pass
+        self.vectorstore = self._open_vectorstore()
+        self.store = ProvisionStore()
+
+        total_chunks, per_source = 0, {}
+        for source in self.sources.values():
+            path = verify_source_file(source)
+            if progress:
+                progress(f"Parsing {source.title}...")
+            provisions = get_parser(source.parser).parse(source, path)
+            for provision in provisions:
+                self.store.add(provision)
+            documents = [doc for p in provisions for doc in chunk_provision(p, source)]
+            if progress:
+                progress(f"Embedding {len(documents)} chunks of {source.title}...")
+            total_chunks += self._add_documents(documents)
+            per_source[source.id] = {"provisions": len(provisions), "chunks": len(documents)}
+
+        self.store.save(CHROMA_DIR)
+        self._bind_retrievers()
+        manifest = build_manifest(
+            self.components, self.fingerprint,
+            stats={"chunks": total_chunks, "provisions": len(self.store), "per_source": per_source,
+                   "build_seconds": round(time.perf_counter() - started, 1)},
         )
-        self.child_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=400,
-            chunk_overlap=50
-        )
-        self.retriever = self.vectorstore.as_retriever(search_kwargs={"k": 4})
+        (CHROMA_DIR / INDEX_MARKER).write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+        return {"rebuilt": True, "origin": "built now", "chunks": total_chunks, "provisions": len(self.store)}
 
-    def ingest_data(self, pdf_path):
-        """Loads and indexes the PDF as searchable chunks."""
-        if not os.path.exists(pdf_path):
-            return False
-        
-        loader = PyPDFLoader(pdf_path)
-        docs = loader.load()
+    def _add_documents(self, documents):
+        # Queries run single-threaded (see top of file), but the one-time index
+        # build may use every available core.
+        previous_threads = None
+        try:
+            import torch
+            previous_threads = torch.get_num_threads()
+            torch.set_num_threads(max(1, os.cpu_count() or 1))
+        except Exception:
+            pass
+        try:
+            batch = 256
+            for start in range(0, len(documents), batch):
+                chunk = documents[start:start + batch]
+                # Deterministic ids ("coi:Article:21#0") keep rebuilds reproducible.
+                ids = [f"{d.metadata['provision_key']}#{d.metadata['chunk']}" for d in chunk]
+                self.vectorstore.add_documents(chunk, ids=ids)
+        finally:
+            if previous_threads:
+                try:
+                    import torch
+                    torch.set_num_threads(previous_threads)
+                except Exception:
+                    pass
+        return len(documents)
 
-        parent_docs = self.parent_splitter.split_documents(docs)
-        child_docs = self.child_splitter.split_documents(parent_docs)
+    def retrieve_provisions(self, query, max_provisions=4):
+        return self.provision_retriever.search(query, max_provisions=max_provisions)
 
-        if child_docs:
-            self.vectorstore.add_documents(child_docs)
-        return True
+    def lookup_provision(self, source_id, unit, number):
+        return self.provision_retriever.lookup(source_id, unit, number)
 
     def get_response(self, query, language="English"):
         """Retrieves context and generates legal advice in the specified language, alongside cited sources."""
         retrieved_docs = self.retriever.invoke(query)
         context = "\n\n".join([doc.page_content for doc in retrieved_docs])
-        
+
         # Append language instruction to LLM prompt
         lang_instruction = ""
         if language and language != "English":
             lang_instruction = f"\n\nCRITICAL LANGUAGE INSTRUCTION: You MUST translate and write your entire response (including all headings, bullet points, rights descriptions, action steps, disclaimers, and fallback responses) into {language}. Do not output any English text unless it is an official legal terms or article numbers (like 'Article 21')."
-            
+
         formatted_prompt = SYSTEM_PROMPT.format(context=context) + lang_instruction
-        
+
         # Structure source documents for the UI to display explainability information
         sources = []
         for idx, doc in enumerate(retrieved_docs):
@@ -180,14 +415,20 @@ class NyayaEngine:
     def _fallback_response(self, query, sources, language="English", articles=None, verification=None):
         """Builds a grounded response when no hosted LLM API key is configured."""
         if language and language != "English":
+            if self.llm is not None:
+                # A key is configured but the request failed (rate limit / network).
+                return (
+                    "भाषा मॉडल अभी व्यस्त है या अस्थायी रूप से उपलब्ध नहीं है। कृपया एक मिनट बाद फिर से कोशिश करें।\n\n"
+                    "The language model is busy or temporarily unavailable. Please try again in a minute."
+                )
             return (
-                "No hosted LLM API key is configured, so NyayaAI cannot generate multilingual LLM responses yet. "
-                "Please configure OPENROUTER_API_KEY or GROQ_API_KEY to enable full multilingual response generation."
+                "No hosted LLM API key is configured, so BoloNyay cannot generate multilingual responses yet. "
+                "Please configure GROQ_API_KEY to enable full multilingual response generation."
             )
 
         articles = articles or []
         article_text = ", ".join(articles) if articles else "the retrieved Constitutional provisions"
-        verification_text = verification or "The answer is based on retrieved Constitution snippets."
+        verification_text = verification or "The answer is based on retrieved official legal provisions."
         source_lines = []
         for source in sources[:3]:
             source_lines.append(f"- Source {source['id']}: {source['source']}, page {source['page']}")
@@ -208,24 +449,45 @@ class NyayaEngine:
             "This is educational information, not a substitute for advice from a qualified lawyer."
         )
 
-    def transcribe_audio(self, audio_file):
-        """Transcribes audio using Groq's Whisper API in a multilingual-aware manner."""
+
+    def transcribe_audio(self, audio_file, language="English"):
+        """Transcribe audio in the language selected by the user."""
         try:
             from groq import Groq
+
             if not os.getenv("GROQ_API_KEY"):
                 raise RuntimeError("GROQ_API_KEY is not configured.")
+
             client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-            
-            # Read recorded audio bytes
-            audio_bytes = audio_file.read()
-            
-            # Send to Groq's transcription endpoint
+            audio_bytes = audio_file.getvalue() if hasattr(audio_file, "getvalue") else audio_file.read()
+            if not audio_bytes:
+                raise ValueError("The recording is empty.")
+            if len(audio_bytes) > MAX_AUDIO_BYTES:
+                raise ValueError("The recording is too long. Please keep it under about 2 minutes.")
+
+            if language.startswith("Hindi"):
+                whisper_language = "hi"
+                prompt = (
+                    "यह भारतीय कानूनी सहायता से जुड़ी बातचीत है। "
+                    "वक्ता हिंदी बोल रहा है। हिंदी को केवल देवनागरी लिपि में लिखें। "
+                    "उर्दू लिपि या रोमन हिंदी का प्रयोग न करें।"
+                )
+            else:
+                whisper_language = "en"
+                prompt = (
+                    "Indian legal assistance, Indian names, "
+                    "Constitution of India and legal terminology."
+                )
+
             transcription = client.audio.transcriptions.create(
-                file=("recorded_audio.wav", audio_bytes),
+                file=(os.path.basename(getattr(audio_file, "name", "") or "recorded_audio.wav"), audio_bytes),
                 model="whisper-large-v3",
-                prompt="Indian legal grievance, Indian names, Constitution of India, Hindi, Marathi, Tamil, Telugu, Bengali",
+                language=whisper_language,
+                prompt=prompt,
                 response_format="text"
             )
+
             return transcription
+
         except Exception as e:
             raise RuntimeError(f"Voice transcription failed: {str(e)}")
