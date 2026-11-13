@@ -128,3 +128,12 @@ def test_prompt_contains_evidence_and_language(corpus):
     system, user = messages[0][1], messages[1][1]
     assert "Hindi (Devanagari script)" in system and "RENUMBERED" in system
     assert "[S1] Bharatiya Nyaya Sanhita (BNS), Section 303" in user
+
+
+def test_spoken_answer_is_short(corpus, sources):
+    from src.reasoning import SPEECH_CHARS
+    store, ev = corpus
+    long_steps = ["Step " + "x" * 300 for _ in range(5)]
+    a = parse_analysis(_answer(summary="A short summary. " * 20, next_steps=long_steps),
+                       [ev("bnss", "Section", "173"), ev("bns", "Section", "303")], LANG_EN, sources, store=store)
+    assert len(speech_text(a)) <= SPEECH_CHARS

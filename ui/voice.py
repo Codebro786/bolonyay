@@ -2,6 +2,8 @@
 
 import hashlib
 import io
+import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional, Tuple
 
 from src.language import detect_language, lang_code
@@ -40,10 +42,38 @@ def transcribe(audio_bytes: bytes, name: str, ui_language: str,
     return text, detect_language(text, default=ui_language), None
 
 
+def _speech_chunks(text: str, size: int = 180):
+    """Split at sentence ends (। . ? !) into chunks of at most ~size characters."""
+    sentences = [s for s in re.split(r"(?<=[।.?!])\s+", text.strip()) if s]
+    chunks, current = [], ""
+    for sentence in sentences:
+        if current and len(current) + len(sentence) + 1 > size:
+            chunks.append(current)
+            current = sentence
+        else:
+            current = f"{current} {sentence}".strip()
+    if current:
+        chunks.append(current)
+    return chunks or [text]
+
+
 def synthesize(text: str, language: str) -> bytes:
-    """MP3 bytes spoken in the answer's language (Hindi or English)."""
+    """MP3 bytes spoken in the answer's language (Hindi or English).
+
+    gTTS makes one slow web request per ~100 characters, one after another; the
+    text is split into sentence chunks that are synthesised in parallel and the
+    MP3 streams are joined (MP3 frames concatenate cleanly)."""
     from gtts import gTTS
 
-    buffer = io.BytesIO()
-    gTTS(text=text[:3000], lang=lang_code(language)).write_to_fp(buffer)
-    return buffer.getvalue()
+    code = lang_code(language)
+
+    def one(chunk):
+        buffer = io.BytesIO()
+        gTTS(text=chunk, lang=code).write_to_fp(buffer)
+        return buffer.getvalue()
+
+    chunks = _speech_chunks(text[:3000])
+    if len(chunks) == 1:
+        return one(chunks[0])
+    with ThreadPoolExecutor(max_workers=min(6, len(chunks))) as pool:
+        return b"".join(pool.map(one, chunks))

@@ -117,3 +117,27 @@ def test_synthesize_uses_answer_language(monkeypatch):
     assert voice.synthesize("नमस्ते", LANG_HI) == b"ID3fake" and captured["lang"] == "hi"
     voice.synthesize("Hello", LANG_EN)
     assert captured["lang"] == "en"
+
+
+def test_speech_chunks_split_on_sentences():
+    text = "पहला वाक्य। " * 30 + "Last sentence."
+    chunks = voice._speech_chunks(text, size=180)
+    assert len(chunks) > 1 and all(len(c) <= 190 for c in chunks)
+    assert " ".join(chunks).replace("  ", " ").strip() == text.strip()
+
+
+def test_synthesize_joins_parallel_chunks_in_order(monkeypatch):
+    import sys
+    import types
+
+    class FakeTTS:
+        def __init__(self, text, lang):
+            self.text = text
+
+        def write_to_fp(self, fp):
+            fp.write(f"<{self.text[:5]}>".encode("utf-8"))
+
+    monkeypatch.setitem(sys.modules, "gtts", types.SimpleNamespace(gTTS=FakeTTS))
+    text = "One two three four. " * 15 + "Final words here."
+    expected = b"".join(f"<{c[:5]}>".encode("utf-8") for c in voice._speech_chunks(text))
+    assert voice.synthesize(text, LANG_EN) == expected

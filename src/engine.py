@@ -481,7 +481,7 @@ class NyayaEngine:
 
             transcription = client.audio.transcriptions.create(
                 file=(os.path.basename(getattr(audio_file, "name", "") or "recorded_audio.wav"), audio_bytes),
-                model="whisper-large-v3",
+                model=os.getenv("GROQ_STT_MODEL") or "whisper-large-v3-turbo",  # ~same accuracy, faster
                 language=whisper_language,
                 prompt=prompt,
                 response_format="text"

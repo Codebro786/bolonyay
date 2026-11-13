@@ -89,7 +89,7 @@ def show_index_unavailable(error, strings):
 # Session state
 # ---------------------------------------------------------------------------
 defaults = {"messages": [], "audio": {}, "autoplay": None, "voice_nonce": 0, "last_voice_id": None,
-            "voice_error": None, "pending": None, "ui_lang": LANG_EN}
+            "voice_error": None, "pending": None, "ui_lang": LANG_EN, "tts_pending": None}
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
@@ -161,6 +161,15 @@ def render_assistant_message(index, message, ui_strings):
     else:
         st.markdown(message["content"])
 
+    if st.session_state.tts_pending == index and index not in st.session_state.audio:
+        st.session_state.tts_pending = None
+        try:
+            with st.spinner(ui_strings["preparing_audio"]):
+                speak(index, message)
+            st.session_state.autoplay = index
+        except Exception:
+            st.warning(ui_strings["tts_error"])
+
     audio = st.session_state.audio.get(index)
     if audio is not None:
         autoplay = st.session_state.autoplay == index
@@ -219,12 +228,8 @@ def handle_query(query_text, from_voice=False):
         "language": language,
     })
     if from_voice:
-        index = len(st.session_state.messages) - 1
-        try:
-            speak(index, st.session_state.messages[index])
-            st.session_state.autoplay = index
-        except Exception:
-            pass  # the Listen button remains available
+        # Speak the answer, but only after it is on screen (generated in render_assistant_message).
+        st.session_state.tts_pending = len(st.session_state.messages) - 1
 
 
 # ---------------------------------------------------------------------------

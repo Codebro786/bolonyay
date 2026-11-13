@@ -361,20 +361,25 @@ def to_markdown(analysis: LegalAnalysis) -> str:
     return "\n\n".join(out)
 
 
-def speech_text(analysis: LegalAnalysis) -> str:
-    """What is read aloud: the explanation, not the English statutory text."""
+SPEECH_CHARS = 550   # ~35-45 s of speech; the full answer stays on screen
+
+
+def speech_text(analysis: LegalAnalysis, max_chars: int = SPEECH_CHARS) -> str:
+    """A short spoken version: main point, top next steps and follow-up questions.
+    (Never the English statutory text.) Kept short so audio is ready quickly on phones."""
     code = lang_code(analysis.language)
     h = HEADINGS[code]
     parts = [analysis.summary]
-    for a in analysis.applicable[:3]:
-        if a.why:
-            parts.append(f"{a.label}: {a.why}")
     if analysis.next_steps:
-        parts.append(h["next_steps"] + ". " + " ".join(analysis.next_steps[:3]))
+        parts.append(h["next_steps"] + ". " + " ".join(analysis.next_steps[:2]))
     if analysis.missing_facts:
-        parts.append(h["missing_facts"] + ". " + " ".join(analysis.missing_facts))
-    text = " ".join(p for p in parts if p)
-    return re.sub(r"[*_`#>\[\]]", "", text)
+        parts.append(h["missing_facts"] + ". " + " ".join(analysis.missing_facts[:2]))
+    text = re.sub(r"[*_`#>\[\]]", "", " ".join(p for p in parts if p))
+    if len(text) <= max_chars:
+        return text
+    cut = text[:max_chars]
+    end = max(cut.rfind("।"), cut.rfind(". "), cut.rfind("? "))
+    return cut[:end + 1] if end > max_chars // 2 else cut
 
 
 def is_hindi(analysis: LegalAnalysis) -> bool:
