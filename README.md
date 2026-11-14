@@ -4,7 +4,7 @@
 
 > **Disclaimer:** BoloNyay gives legal *information* for educational purposes. It is not legal advice and does not replace a qualified advocate. In urgent situations (arrest, violence, safety), contact a lawyer or your District Legal Services Authority immediately.
 
-**Live demo:** _add your Streamlit URL here after deployment_
+**Site:** https://bolonyay.streamlit.app/
 
 ---
 
