@@ -175,6 +175,5 @@ Before the viva, run `python scripts/demo_check.py` and review `docs/DEMO_REPORT
 
 ## Credits and license
 
-BoloNyay builds on **NyayaAI** by Pranali Patil (original repository: `github.com/krishn0/NyayaAI`). That repository includes no license file. If you publish this project, keep this attribution and get the original author's permission, or confirm the license terms, before redistributing the code.
 
 The Constitution of India text is published by the Government of India. Reproducing the text of enacted law is permitted under Section 52(1)(q) of the Indian Copyright Act, 1957.
