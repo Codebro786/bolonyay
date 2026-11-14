@@ -84,7 +84,7 @@ def test_transcribe_success_detects_language():
 
     text, language, error = voice.transcribe(b"x" * 50_000, "rec.wav", LANG_HI, fake)
     assert (text, language, error) == ("पुलिस ने मेरे भाई को पकड़ लिया", LANG_HI, None)
-    assert calls == {"name": "rec.wav", "language": LANG_HI}
+    assert calls == {"name": "recording.wav", "language": LANG_HI}   # named by content
 
 
 def test_transcribe_failures_never_raise():
@@ -161,3 +161,28 @@ def test_markers_greetings_and_off_topic():
     assert continues_previous("Okay, and what should I do next if the police still refuse to act on it?", False)
     assert not continues_previous("namaste", True, is_greeting=True)
     assert not continues_previous("What is IPL?", True, is_off_topic=True)
+
+
+@pytest.mark.parametrize("head,fmt", [
+    (b"RIFF\x00\x00\x00\x00WAVEfmt ", "wav"),
+    (b"\x1a\x45\xdf\xa3\x01\x00\x00\x00", "webm"),
+    (b"\x00\x00\x00\x20ftypM4A ", "m4a"),
+    (b"OggS\x00\x02", "ogg"),
+    (b"ID3\x04\x00", "mp3"),
+    (b"\xff\xfb\x90\x00", "mp3"),
+    (b"unknown-bytes", "wav"),
+])
+def test_sniff_audio_format(head, fmt):
+    assert voice.sniff_audio_format(head + b"\x00" * 20) == fmt
+
+
+def test_transcribe_names_file_by_real_content():
+    seen = {}
+
+    def fake(buffer, language):
+        seen["name"] = buffer.name
+        return "hello there"
+
+    webm = b"\x1a\x45\xdf\xa3" + b"\x00" * 50_000
+    voice.transcribe(webm, "2026-11-14T01-25_audio.wav", LANG_EN, fake)
+    assert seen["name"] == "recording.webm"

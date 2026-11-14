@@ -25,6 +25,24 @@ def validate_recording(audio_bytes: Optional[bytes]) -> Optional[str]:
     return None
 
 
+def sniff_audio_format(data: bytes) -> str:
+    """Audio container from the file's first bytes (defaults to wav)."""
+    head = data[:16]
+    if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+        return "wav"
+    if head[:4] == bytes([0x1A, 0x45, 0xDF, 0xA3]):   # EBML header (WebM/Matroska)
+        return "webm"
+    if head[4:8] == b"ftyp":
+        return "m4a"
+    if head[:4] == b"OggS":
+        return "ogg"
+    if head[:4] == b"fLaC":
+        return "flac"
+    if head[:3] == b"ID3" or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0):
+        return "mp3"
+    return "wav"
+
+
 def transcribe(audio_bytes: bytes, name: str, ui_language: str,
                transcriber: Callable) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """Returns (text, detected_language, error_key). Never raises."""
@@ -32,7 +50,9 @@ def transcribe(audio_bytes: bytes, name: str, ui_language: str,
     if problem:
         return None, None, problem
     buffer = io.BytesIO(audio_bytes)
-    buffer.name = name or "recording.wav"
+    # Groq identifies the format from the file extension, so name the file after its
+    # real content (phones may deliver WebM/MP4 even when the name says .wav).
+    buffer.name = f"recording.{sniff_audio_format(audio_bytes)}"
     try:
         text = (transcriber(buffer, language=ui_language) or "").strip()
     except Exception:
