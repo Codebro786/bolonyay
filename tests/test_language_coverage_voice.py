@@ -30,15 +30,24 @@ def test_lang_code_and_share():
 
 
 @pytest.mark.parametrize("query,area", [
-    ("The shopkeeper refused a refund for a defective fridge", "consumer"),
     ("मुझे तलाक चाहिए", "family"),
     ("My landlord is forcing eviction without notice", "property"),
     ("My employer has not paid my salary", "labour"),
-    ("I want to file an RTI application", "rti"),
+    ("My bus accident insurance claim is pending", "motor"),
     ("Someone hacked my account and took money through UPI fraud", "cyber"),
 ])
 def test_unsupported_areas_detected(query, area):
     assert area in [a["id"] for a in unsupported_areas(query)]
+
+
+@pytest.mark.parametrize("query", [
+    "The shopkeeper refused a refund for a defective fridge",
+    "I want to file an RTI application",
+    "विक्रेता रिफंड देने से मना कर रहा है",
+])
+def test_consumer_and_rti_are_now_covered(query):
+    """RTI Act 2005 and Consumer Protection Act 2019 are in the verified corpus."""
+    assert {a["id"] for a in unsupported_areas(query)} & {"consumer", "rti"} == set()
 
 
 @pytest.mark.parametrize("query", [

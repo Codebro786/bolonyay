@@ -1,5 +1,5 @@
 {
-  "fingerprint": "841ced667001a371b2d139223f15887a0b23c297669994c1eb1028ffae3dd3fa",
+  "fingerprint": "57931b628dd42c0a89097bbd323fae28e4e35e215988787bed29257a59ba92b2",
   "components": {
     "schema_version": 1,
     "documents": [
@@ -26,9 +26,21 @@
         "file": "constitution.pdf",
         "sha256": "c2e0f5f7a670d362038190d6792a688a37c25b3918b62f924cb7fe7444ae2608",
         "parser": "constitution"
+      },
+      {
+        "id": "cpa",
+        "file": "cpa_2019.pdf",
+        "sha256": "07b12658d5927324b472c3f20034b204950471c362b2cd0453427b174f17da7a",
+        "parser": "india_code_act"
+      },
+      {
+        "id": "rti",
+        "file": "rti_2005.pdf",
+        "sha256": "c1ef189ec4f34d4f346886d6c2fc4a6e8aec2da0eedcfeff9c10401ec9cfb2f5",
+        "parser": "india_code_act"
       }
     ],
-    "parser_version": 3,
+    "parser_version": 4,
     "embedding_model": "intfloat/multilingual-e5-small",
     "chunking": {
       "version": 1,
@@ -46,8 +58,8 @@
     "chroma_hnswlib": "0.7.6"
   },
   "stats": {
-    "chunks": 5866,
-    "provisions": 1563,
+    "chunks": 6515,
+    "provisions": 1701,
     "per_source": {
       "coi": {
         "provisions": 504,
@@ -64,14 +76,22 @@
       "bsa": {
         "provisions": 170,
         "chunks": 506
+      },
+      "rti": {
+        "provisions": 31,
+        "chunks": 207
+      },
+      "cpa": {
+        "provisions": 107,
+        "chunks": 442
       }
     },
-    "build_seconds": 246.3
+    "build_seconds": 279.8
   },
-  "built_at": "2026-11-13T23:40:59+0530",
+  "built_at": "2026-11-29T16:02:46+0000",
   "built_with": {
-    "python": "3.11.9",
-    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.18",
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
     "torch": "2.2.2+cpu",
     "sentence_transformers": "2.7.0",
     "langchain_chroma": "0.1.4"

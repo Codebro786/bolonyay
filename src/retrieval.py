@@ -1,17 +1,20 @@
-"""Provision-level retrieval: exact citation lookup + semantic search.
+"""Provision-level retrieval: exact citation lookup, topic hints, and hybrid
+(semantic + BM25 keyword) search fused by reciprocal rank.
 
-Phase B extension point: hybrid BM25 + vector search and a cross-encoder
-reranker can be added as further strategies inside `ProvisionRetriever.search`
-without changing callers, which only consume `Evidence` objects.
+Callers only consume `Evidence` objects, so further strategies (e.g. a
+cross-encoder reranker) can be added inside `ProvisionRetriever.search`.
 """
 
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
+from .bm25 import BM25Index
 from .citations import abbreviation, find_references
 from .corpus.models import LegalSource, Provision
 from .corpus.store import ProvisionStore
 from .topic_hints import topic_matches
+RRF_K = 60            # reciprocal-rank-fusion constant (standard value)
+KEYWORD_WEIGHT = 0.6  # BM25 counts a little less than meaning; it only sees English words
 MAX_CONTEXT_CHARS = 1800  # per provision sent to the LLM; keeps requests within Groq free-tier limits
 
 
@@ -69,6 +72,7 @@ class ProvisionRetriever:
         self.vectorstore = vectorstore
         self.store = store
         self.sources = sources
+        self.keyword_index = BM25Index.from_store(store) if len(store) else None
 
     # -- exact lookup ---------------------------------------------------
     def lookup(self, source_id: str, unit: str, number: str) -> Optional[Evidence]:
@@ -109,6 +113,38 @@ class ProvisionRetriever:
                 break
         return results
 
+    def keyword(self, query: str, k: int = 20) -> List[Evidence]:
+        if self.keyword_index is None:
+            return []
+        results = []
+        for key, _ in self.keyword_index.search(query, k=k):
+            provision = self.store.by_key(key)
+            source = self.sources.get(provision.source_id) if provision else None
+            if provision is not None and source is not None:
+                results.append(Evidence(provision, source, "keyword search"))
+        return results
+
+    def hybrid(self, query: str, max_provisions: int = 4) -> List[Evidence]:
+        """Semantic and keyword results fused by reciprocal rank (RRF)."""
+        semantic = self.semantic(query, max_provisions=12)
+        keyword = self.keyword(query, k=12)
+        scores, by_key = {}, {}
+        for weight, ranked in ((1.0, semantic), (KEYWORD_WEIGHT, keyword)):
+            for rank, evidence in enumerate(ranked):
+                key = evidence.provision.key
+                scores[key] = scores.get(key, 0.0) + weight / (RRF_K + rank + 1)
+                if key not in by_key or evidence.via == "semantic search":
+                    by_key[key] = evidence
+        both = {e.provision.key for e in semantic} & {e.provision.key for e in keyword}
+        ordered = sorted(scores, key=lambda key: -scores[key])[:max_provisions]
+        out = []
+        for key in ordered:
+            evidence = by_key[key]
+            if key in both:
+                evidence.via = "semantic + keyword search"
+            out.append(evidence)
+        return out
+
     def topic(self, query: str) -> List[Evidence]:
         found = []
         for source_id, unit, number in topic_matches(query):
@@ -119,13 +155,13 @@ class ProvisionRetriever:
         return found
 
     def search(self, query: str, max_provisions: int = 5) -> List[Evidence]:
-        """Explicit citations, then topic matches, then the best semantic matches."""
+        """Explicit citations, then topic matches, then the best hybrid matches."""
         merged: List[Evidence] = []
         keys = set()
         candidates = (
             self.explicit_references(query)
             + self.topic(query)
-            + self.semantic(query, max_provisions=max_provisions)
+            + self.hybrid(query, max_provisions=max_provisions)
         )
         for evidence in candidates:
             if evidence.provision.key not in keys and len(merged) < max_provisions:

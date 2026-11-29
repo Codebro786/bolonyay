@@ -97,7 +97,6 @@ In the same **Advanced settings** dialog, or later under **App → ⋮ → Setti
 ```toml
 GROQ_API_KEY = "your-real-groq-key"
 GROQ_MODEL = "openai/gpt-oss-120b"
-GROQ_MAX_TOKENS = "1000"
 ```
 
 - Use TOML format, with values in quotes.
@@ -216,7 +215,7 @@ Then commit the updated `index/` folder together with the change that required i
 On Groq's free tier, heavy traffic hits per-minute limits. Users then see the official provisions with a bilingual "model busy, try again in a minute" notice, not a crash.
 
 **Rough capacity** on the free tier, for planning. These are estimates, so check your own limits in the Groq console:
-- Each question uses about 3–4k input tokens and up to `GROQ_MAX_TOKENS` (1000) output tokens.
+- Each question uses about 3–4k input tokens and up to 1,200 (English) or 2,200 (Hindi) output tokens.
 - With the project's key (`openai/gpt-oss-120b`: 8,000 tokens/minute, 1,000 requests/day) that is about **two full answers per minute** across all users. The fallback model has its own separate limits.
 - For a public launch or a viva with an audience, use a model or tier with higher limits, or set a smaller `GROQ_MAX_TOKENS`.
 

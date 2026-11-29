@@ -127,7 +127,7 @@ pytest                   # + retrieval recall and offline agent run (builds an i
 | :--- | :--- | :--- |
 | `GROQ_API_KEY` | Yes for LLM answers and voice input | Groq API key |
 | `GROQ_MODEL` | No | Groq chat model (default `openai/gpt-oss-120b`; falls back to `GROQ_FALLBACK_MODEL`, default `openai/gpt-oss-20b`, on errors or rate limits) |
-| `GROQ_MAX_TOKENS` | No | Max answer tokens (default 1000). Keep at or below your Groq tier's output-tokens-per-minute limit |
+| `GROQ_MAX_TOKENS` | No | Max English answer tokens (default 1200). Hindi answers always get at least 2200, because Devanagari needs about 3× the tokens |
 | `ENABLE_EVALUATION` | No | `true` shows the benchmark panel, which makes ~10 LLM calls per run. Leave off on a public site |
 | `ALLOW_INDEX_REBUILD` | No | `true` shows a rebuild button if the index is missing or incompatible (emergency only) |
 | `CHROMA_DIR` | No | Override where the generated index is stored |

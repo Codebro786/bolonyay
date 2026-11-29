@@ -70,12 +70,28 @@ DEMO_SCENARIOS = [
     },
     {
         "id": "consumer",
-        "title_en": "Broken product, no refund (outside the corpus)",
-        "title_hi": "खराब सामान, रिफंड नहीं (कॉर्पस से बाहर)",
+        "title_en": "Broken product, no refund",
+        "title_hi": "खराब सामान, रिफंड नहीं",
         "query_en": "I bought a mixer online, it arrived broken and the seller refuses to give a refund.",
         "query_hi": "मैंने ऑनलाइन मिक्सर खरीदा, वह टूटा हुआ आया और विक्रेता रिफंड देने से मना कर रहा है।",
-        "expect_any": [],
-        "expect_unsupported": "consumer",
+        "expect_any": [("cpa", "35"), ("cpa", "34"), ("cpa", "2")],
+    },
+    {
+        "id": "rti",
+        "title_en": "RTI application not answered",
+        "title_hi": "आरटीआई का जवाब नहीं मिला",
+        "query_en": "I filed an RTI application with the municipal office 45 days ago and got no reply. What can I do?",
+        "query_hi": "मैंने 45 दिन पहले नगर निगम में आरटीआई आवेदन दिया था, पर कोई जवाब नहीं आया। मैं क्या करूँ?",
+        "expect_any": [("rti", "7"), ("rti", "19"), ("rti", "6")],
+    },
+    {
+        "id": "outside",
+        "title_en": "UPI fraud (outside the corpus)",
+        "title_hi": "यूपीआई धोखाधड़ी (कॉर्पस से बाहर)",
+        "query_en": "Someone called pretending to be from my bank, took my OTP and stole money through UPI fraud.",
+        "query_hi": "किसी ने बैंक वाला बनकर फोन किया, मेरा ओटीपी लिया और यूपीआई से पैसे निकाल लिए। यह साइबर धोखाधड़ी है।",
+        "expect_any": [("bns", "318"), ("bns", "319"), ("bns", "303")],
+        "expect_unsupported": "cyber",
     },
 ]
 

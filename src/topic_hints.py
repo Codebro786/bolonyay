@@ -71,6 +71,25 @@ TOPIC_HINTS = {
                                "chat", "recording as evidence",
                                "इलेक्ट्रॉनिक रिकॉर्ड", "व्हाट्सएप", "व्हाट्सऐप", "वॉट्सऐप", "स्क्रीनशॉट",
                                "सीसीटीवी", "चैट", "इलेक्ट्रॉनिक सबूत"],
+
+    # --- Right to Information Act, 2005 ---
+    ("rti", "Section", "6"): ["rti", "right to information", "file an rti", "rti application", "information from government",
+                              "सूचना का अधिकार", "आरटीआई", "सूचना मांग", "सूचना माँग"],
+    ("rti", "Section", "7"): ["30 days", "no reply", "not replied", "no response", "fee for information",
+                              "जवाब नहीं", "30 दिन"],
+    ("rti", "Section", "8"): ["exempt", "denied information", "refused information", "rejected my rti",
+                              "सूचना देने से मना", "सूचना से इनकार"],
+    ("rti", "Section", "19"): ["first appeal", "rti appeal", "appeal against pio", "information commission",
+                               "प्रथम अपील", "सूचना आयोग"],
+    ("rti", "Section", "20"): ["penalty on pio", "pio penalty", "जुर्माना पीआईओ"],
+
+    # --- Consumer Protection Act, 2019 ---
+    ("cpa", "Section", "35"): ["consumer complaint", "consumer court", "consumer forum", "defective", "refund",
+                               "replacement", "warranty", "deficiency in service", "online order", "e-commerce",
+                               "seller refused", "shopkeeper refused", "उपभोक्ता", "उपभोक्ता शिकायत",
+                               "उपभोक्ता अदालत", "रिफंड", "खराब सामान", "टूटा हुआ", "वारंटी", "पैसे वापस"],
+    ("cpa", "Section", "34"): ["district commission", "consumer court", "value of goods", "ज़िला आयोग", "जिला उपभोक्ता"],
+    ("cpa", "Section", "69"): ["time limit consumer", "two years", "limitation", "दो साल", "समय सीमा"],
 }
 
 

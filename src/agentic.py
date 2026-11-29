@@ -15,17 +15,17 @@ from .reasoning import build_messages, evidence_only_analysis, parse_analysis, t
 
 OUT_OF_SCOPE_RESPONSES = {
     "en": ("I am unable to deliver an answer to this question. BoloNyay only covers the Constitution of India "
-           "and India's criminal laws: the Bharatiya Nyaya Sanhita (BNS), the Bharatiya Nagarik Suraksha Sanhita "
-           "(BNSS) and the Bharatiya Sakshya Adhiniyam (BSA). Please describe a legal problem."),
+           ", India's criminal laws (the Bharatiya Nyaya Sanhita, Bharatiya Nagarik Suraksha Sanhita and Bharatiya "
+           "Sakshya Adhiniyam), the Right to Information Act and the Consumer Protection Act. Please describe a legal problem."),
     "hi": ("मैं इस प्रश्न का उत्तर नहीं दे सकता। बोलो न्याय केवल "
-           "भारतीय संविधान और भारत के आपराधिक कानूनों — भारतीय न्याय संहिता (BNS), भारतीय नागरिक सुरक्षा संहिता (BNSS) और "
-           "भारतीय साक्ष्य अधिनियम (BSA) — से जुड़ी जानकारी देता है। कृपया अपनी कानूनी समस्या बताइए।"),
+           "भारतीय संविधान, आपराधिक कानूनों — भारतीय न्याय संहिता (BNS), भारतीय नागरिक सुरक्षा संहिता (BNSS), "
+           "भारतीय साक्ष्य अधिनियम (BSA) — तथा सूचना का अधिकार अधिनियम और उपभोक्ता संरक्षण अधिनियम से जुड़ी जानकारी देता है। कृपया अपनी कानूनी समस्या बताइए।"),
 }
 OUT_OF_SCOPE_RESPONSE = OUT_OF_SCOPE_RESPONSES["en"]
 GREETING_RESPONSE = {
     "en": "Namaste! I am BoloNyay. Tell me what happened, in your own words, by typing or speaking. "
-          "I will find the relevant law in the Constitution, BNS, BNSS and BSA and explain what you can do.",
-    "hi": "नमस्ते! मैं बोलो न्याय हूँ। जो हुआ, अपने शब्दों में लिखकर या बोलकर बताइए। मैं संविधान, BNS, BNSS और BSA में "
+          "I will find the relevant law in the Constitution, BNS, BNSS, BSA, RTI Act and Consumer Protection Act and explain what you can do.",
+    "hi": "नमस्ते! मैं बोलो न्याय हूँ। जो हुआ, अपने शब्दों में लिखकर या बोलकर बताइए। मैं संविधान, BNS, BNSS, BSA, RTI और उपभोक्ता संरक्षण अधिनियम में "
           "संबंधित कानून खोजकर बताऊँगा कि आप क्या कर सकते हैं।",
 }
 
@@ -431,7 +431,8 @@ class NyayaAgentWorkflow:
             analysis = evidence_only_analysis(evidence, language, unsupported, reason="no_llm")
         else:
             try:
-                response = self.engine.llm.invoke(build_messages(state["query"], language, evidence, unsupported))
+                llm = self.engine.llm_for(language) if hasattr(self.engine, "llm_for") else self.engine.llm
+                response = llm.invoke(build_messages(state["query"], language, evidence, unsupported))
                 analysis = parse_analysis(response.content, evidence, language, self.engine.sources,
                                           store=self.engine.store, unsupported=unsupported)
             except Exception as exc:

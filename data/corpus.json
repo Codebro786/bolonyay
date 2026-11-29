@@ -5,7 +5,10 @@
       "id": "coi",
       "title": "The Constitution of India",
       "short_name": "Constitution of India",
-      "aliases": ["constitution", "संविधान"],
+      "aliases": [
+        "constitution",
+        "संविधान"
+      ],
       "kind": "constitution",
       "unit": "Article",
       "parser": "constitution",
@@ -23,7 +26,13 @@
       "id": "bns",
       "title": "The Bharatiya Nyaya Sanhita, 2023 (Act No. 45 of 2023)",
       "short_name": "Bharatiya Nyaya Sanhita (BNS)",
-      "aliases": ["bns", "bharatiya nyaya sanhita", "nyaya sanhita", "भारतीय न्याय संहिता", "न्याय संहिता"],
+      "aliases": [
+        "bns",
+        "bharatiya nyaya sanhita",
+        "nyaya sanhita",
+        "भारतीय न्याय संहिता",
+        "न्याय संहिता"
+      ],
       "kind": "act",
       "unit": "Section",
       "parser": "india_code_act",
@@ -43,7 +52,13 @@
       "id": "bnss",
       "title": "The Bharatiya Nagarik Suraksha Sanhita, 2023 (Act No. 46 of 2023)",
       "short_name": "Bharatiya Nagarik Suraksha Sanhita (BNSS)",
-      "aliases": ["bnss", "bharatiya nagarik suraksha sanhita", "nagarik suraksha sanhita", "भारतीय नागरिक सुरक्षा संहिता", "नागरिक सुरक्षा संहिता"],
+      "aliases": [
+        "bnss",
+        "bharatiya nagarik suraksha sanhita",
+        "nagarik suraksha sanhita",
+        "भारतीय नागरिक सुरक्षा संहिता",
+        "नागरिक सुरक्षा संहिता"
+      ],
       "kind": "act",
       "unit": "Section",
       "parser": "india_code_act",
@@ -63,7 +78,13 @@
       "id": "bsa",
       "title": "The Bharatiya Sakshya Adhiniyam, 2023 (Act No. 47 of 2023)",
       "short_name": "Bharatiya Sakshya Adhiniyam (BSA)",
-      "aliases": ["bsa", "bharatiya sakshya adhiniyam", "sakshya adhiniyam", "भारतीय साक्ष्य अधिनियम", "साक्ष्य अधिनियम"],
+      "aliases": [
+        "bsa",
+        "bharatiya sakshya adhiniyam",
+        "sakshya adhiniyam",
+        "भारतीय साक्ष्य अधिनियम",
+        "साक्ष्य अधिनियम"
+      ],
       "kind": "act",
       "unit": "Section",
       "parser": "india_code_act",
@@ -77,6 +98,60 @@
       "jurisdiction": "India (Central)",
       "language": "en",
       "license_note": "Official updated text from India Code (download carries an 'IndiaCode' watermark; see bns entry). The Schedule (certificate form) is not yet parsed.",
+      "enabled": true
+    },
+    {
+      "id": "rti",
+      "title": "The Right to Information Act, 2005 (Act No. 22 of 2005)",
+      "short_name": "Right to Information Act (RTI Act)",
+      "aliases": [
+        "rti",
+        "rti act",
+        "right to information",
+        "right to information act",
+        "सूचना का अधिकार",
+        "सूचना का अधिकार अधिनियम",
+        "आरटीआई"
+      ],
+      "kind": "act",
+      "unit": "Section",
+      "parser": "india_code_act",
+      "file": "rti_2005.pdf",
+      "sha256": "c1ef189ec4f34d4f346886d6c2fc4a6e8aec2da0eedcfeff9c10401ec9cfb2f5",
+      "indiacode_bitstream": "78f68a27-8902-4081-8d53-a3932264ca52",
+      "indiacode_stored_md5": "2a4a894d20f056070d9feb3b2df1d67a",
+      "official_source_page": "https://indiacode.gov.in/act/37520cf3-5c3f-4c0b-aa4a-5985e6f522bf",
+      "edition": "As on the 18th November, 2025",
+      "publisher": "Government of India, Ministry of Law and Justice, Legislative Department (India Code)",
+      "jurisdiction": "India (Central)",
+      "language": "en",
+      "license_note": "Official updated text from India Code (download carries an 'IndiaCode' watermark; see bns entry). Schedules are not parsed.",
+      "enabled": true
+    },
+    {
+      "id": "cpa",
+      "title": "The Consumer Protection Act, 2019 (Act No. 35 of 2019)",
+      "short_name": "Consumer Protection Act (CPA)",
+      "aliases": [
+        "cpa",
+        "consumer protection act",
+        "consumer protection",
+        "उपभोक्ता संरक्षण अधिनियम",
+        "उपभोक्ता संरक्षण"
+      ],
+      "kind": "act",
+      "unit": "Section",
+      "parser": "india_code_act",
+      "file": "cpa_2019.pdf",
+      "sha256": "07b12658d5927324b472c3f20034b204950471c362b2cd0453427b174f17da7a",
+      "indiacode_bitstream": "0fafbf84-a511-49f7-a923-9bc4f5c54e68",
+      "indiacode_stored_md5": "65ad52af67bb15aaa948f971dc66cba9",
+      "official_source_page": "https://indiacode.gov.in/act/1b6c1754-47b1-411e-9607-1712a9caf368",
+      "edition": "As on the 1st September, 2026",
+      "publisher": "Government of India, Ministry of Law and Justice, Legislative Department (India Code)",
+      "jurisdiction": "India (Central)",
+      "language": "en",
+      "license_note": "Official updated text from India Code (download carries an 'IndiaCode' watermark; see bns entry). Schedules are not parsed.",
       "enabled": true
     }
   ]
