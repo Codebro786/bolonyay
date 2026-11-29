@@ -93,12 +93,21 @@ TOPIC_HINTS = {
 }
 
 
+def _pattern(keyword: str) -> str:
+    """Keywords match at a word start, so stems work ("arrest" -> "arrested"). Short
+    ASCII keywords must be whole words: "fir" must not match "first"."""
+    pattern = r"(?<!\w)" + re.escape(keyword)
+    if keyword.isascii() and len(keyword) <= 4:
+        pattern += r"(?!\w)"
+    return pattern
+
+
 def topic_matches(query: str, limit: int = 3) -> List[Tuple[str, str, str]]:
     """Return up to `limit` hinted provisions, strongest (most keyword hits) first."""
     text = query.lower()
     scored = []
     for target, keywords in TOPIC_HINTS.items():
-        hits = sum(1 for kw in keywords if re.search(r"(?<!\w)" + re.escape(kw), text))
+        hits = sum(1 for kw in keywords if re.search(_pattern(kw), text))
         if hits:
             scored.append((hits, target))
     scored.sort(key=lambda item: -item[0])

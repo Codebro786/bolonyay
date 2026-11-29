@@ -31,7 +31,8 @@
         "bharatiya nyaya sanhita",
         "nyaya sanhita",
         "भारतीय न्याय संहिता",
-        "न्याय संहिता"
+        "न्याय संहिता",
+        "बीएनएस"
       ],
       "kind": "act",
       "unit": "Section",
@@ -57,7 +58,8 @@
         "bharatiya nagarik suraksha sanhita",
         "nagarik suraksha sanhita",
         "भारतीय नागरिक सुरक्षा संहिता",
-        "नागरिक सुरक्षा संहिता"
+        "नागरिक सुरक्षा संहिता",
+        "बीएनएसएस"
       ],
       "kind": "act",
       "unit": "Section",
@@ -83,7 +85,8 @@
         "bharatiya sakshya adhiniyam",
         "sakshya adhiniyam",
         "भारतीय साक्ष्य अधिनियम",
-        "साक्ष्य अधिनियम"
+        "साक्ष्य अधिनियम",
+        "बीएसए"
       ],
       "kind": "act",
       "unit": "Section",
@@ -137,7 +140,8 @@
         "consumer protection act",
         "consumer protection",
         "उपभोक्ता संरक्षण अधिनियम",
-        "उपभोक्ता संरक्षण"
+        "उपभोक्ता संरक्षण",
+        "सीपीए"
       ],
       "kind": "act",
       "unit": "Section",

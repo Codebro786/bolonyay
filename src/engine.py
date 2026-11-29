@@ -286,6 +286,8 @@ class NyayaEngine:
     def llm_for(self, language):
         """The chat model sized for an answer in `language` (None if no key)."""
         from .language import lang_code
+        if self.llm is None or self.llm is not self._llm_by_lang.get("en"):
+            return self.llm   # no key, OpenRouter, or a model swapped in (tests)
         return self._llm_by_lang.get(lang_code(language), self.llm)
 
     def _open_vectorstore(self):
