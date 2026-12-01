@@ -113,7 +113,23 @@ works as a fallback.
 
 ---
 
-## 7. Still pending for the 8th semester
+## 7. Voice fix: Hindi speech with the site set to English (1 Dec 2026)
+
+**Problem (found on the live site):** with the language switch on English (the default),
+speaking Hindi produced unrelated English text. Whisper was forced to the UI language,
+so it "translated" the speech and echoed its own prompt ("Indian legal language…"),
+and the answer was useless.
+
+**Fix (`src/engine.py`, `transcribe_audio`):** Whisper first detects the spoken language.
+Hindi (or Hindi that Whisper labels Urdu) is transcribed again with `language="hi"` so the
+text is in Devanagari. The UI language is only a tie-breaker when detection fails.
+
+**Verified with real speech audio:** Hindi speech and English speech, each with the UI set to
+Hindi and to English. All four combinations now give the correct text.
+
+---
+
+## Still pending for the 8th semester (always the last section)
 
 - Host the new website publicly (Hugging Face Spaces) and update the YUKTI entry with its link.
 - Read photos and scanned documents (OCR); only text-based PDFs work now.
