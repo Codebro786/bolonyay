@@ -56,7 +56,7 @@ load_settings()
 
 COLLECTION_NAME = "nyaya_legal_db"
 INDEX_MARKER = "index_fingerprint.json"
-PARSER_VERSION = 3  # bump when a parser changes so indexes rebuild
+PARSER_VERSION = 4  # bump when a parser changes so indexes rebuild
 # Chroma's default HNSW search breadth (ef=10) misses the true best match on
 # this corpus (e.g. Article 24 for a child-labour query), so search wider.
 HNSW_SETTINGS = {"hnsw:space": "cosine", "hnsw:construction_ef": 200, "hnsw:search_ef": 200, "hnsw:M": 32}
@@ -170,7 +170,27 @@ def restore_bundled_index(fingerprint, target=CHROMA_DIR, bundle=BUNDLED_INDEX_D
     return True
 
 
-def _groq_chat(model):
+# Output-token budgets per answer language. Devanagari needs roughly 3x the tokens of
+# English for the same answer: with a single 1,000-token cap, Hindi answers were cut off
+# mid-JSON (finish_reason="length") and shown as errors. Measured on the 8 demo
+# scenarios: Hindi 520-1,000+ tokens, English 350-600.
+MAX_TOKENS = {"en": 1200, "hi": 2200}
+
+
+def max_tokens_for(code):
+    """GROQ_MAX_TOKENS (older deployments set it to 1000) only adjusts the English
+    budget; Hindi never gets less than its measured need, or answers are cut off."""
+    default = MAX_TOKENS.get(code, MAX_TOKENS["en"])
+    try:
+        override = int(os.getenv("GROQ_MAX_TOKENS") or 0)
+    except ValueError:
+        override = 0
+    if not override:
+        return default
+    return max(override, default) if code == "hi" else override
+
+
+def _groq_chat(model, max_tokens=None):
     """A Groq chat client. Reasoning models (gpt-oss) get low reasoning effort so their
     hidden reasoning does not consume the answer's output-token budget."""
     kwargs = {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
@@ -178,11 +198,22 @@ def _groq_chat(model):
         model=model,
         api_key=os.getenv("GROQ_API_KEY"),
         temperature=0.1,
-        # Some Groq models/tiers cap output tokens per minute; an unset max_tokens can
-        # exceed that and get every request rejected.
-        max_tokens=int(os.getenv("GROQ_MAX_TOKENS") or 1000),
+        # An unset max_tokens can exceed the free tier's tokens-per-minute budget and
+        # get every request rejected, so it is always set explicitly.
+        max_tokens=max_tokens or max_tokens_for("en"),
+        # Rate-limit (429) and 5xx responses are retried with backoff by the Groq SDK.
+        max_retries=3,
+        timeout=60,
         model_kwargs=kwargs,
     )
+
+
+def _groq_chain(max_tokens):
+    primary = _groq_chat(os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL, max_tokens)
+    fallback_name = os.getenv("GROQ_FALLBACK_MODEL", DEFAULT_GROQ_FALLBACK_MODEL)
+    # If the primary model is rate-limited or fails, retry on the fallback model, which
+    # has its own separate rate limit.
+    return primary.with_fallbacks([_groq_chat(fallback_name, max_tokens)]) if fallback_name else primary
 
 
 @dataclass
@@ -234,16 +265,15 @@ class NyayaEngine:
         self.embeddings = load_embeddings()
 
         self.llm = None
+        self._llm_by_lang = {}
         if os.getenv("OPENROUTER_API_KEY"):
             self.llm = OpenRouterChat(
                 api_key=os.getenv("OPENROUTER_API_KEY"),
                 model=os.getenv("OPENROUTER_MODEL")
             )
         elif os.getenv("GROQ_API_KEY"):
-            primary = _groq_chat(os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL)
-            fallback_name = os.getenv("GROQ_FALLBACK_MODEL", DEFAULT_GROQ_FALLBACK_MODEL)
-            # If the primary model is rate-limited or fails, retry once on the fallback model.
-            self.llm = primary.with_fallbacks([_groq_chat(fallback_name)]) if fallback_name else primary
+            self._llm_by_lang = {code: _groq_chain(max_tokens_for(code)) for code in MAX_TOKENS}
+            self.llm = self._llm_by_lang["en"]
 
         # 2. Setup Storage (repo-relative or CHROMA_DIR; never machine-specific)
         CHROMA_DIR.mkdir(parents=True, exist_ok=True)
@@ -252,6 +282,13 @@ class NyayaEngine:
         # 3. Provision store + retriever (populated by ensure_index)
         self.store = ProvisionStore.load(CHROMA_DIR)
         self._bind_retrievers()
+
+    def llm_for(self, language):
+        """The chat model sized for an answer in `language` (None if no key)."""
+        from .language import lang_code
+        if self.llm is None or self.llm is not self._llm_by_lang.get("en"):
+            return self.llm   # no key, OpenRouter, or a model swapped in (tests)
+        return self._llm_by_lang.get(lang_code(language), self.llm)
 
     def _open_vectorstore(self):
         return Chroma(

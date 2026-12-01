@@ -33,6 +33,24 @@ def abbreviation(source) -> str:
     return source.aliases[0].upper() if source.aliases else source.short_name
 
 
+# Repealed codes. A Section number next to one of these belongs to the OLD law
+# ("Section 379 IPC"), so it must not be attributed to BNS/BNSS/BSA.
+REPEALED_CODES = {
+    "ipc": r"\bi\.?\s?p\.?\s?c\b\.?|indian penal code|भारतीय दंड संहिता|भा\.?\s?द\.?\s?वि\.?",
+    "crpc": r"\bcr\.?\s?p\.?\s?c\b\.?|code of criminal procedure|दंड प्रक्रिया संहिता",
+    "iea": r"indian evidence act|भारतीय साक्ष्य अधिनियम,?\s*1872",
+    "cpa1986": r"consumer protection act,?\s*1986",
+}
+OLD_LAW = "__repealed__"
+
+
+def _dotted(alias: str) -> Optional[str]:
+    """"bnss" -> pattern for "B.N.S.S." / "B. N. S. S" (how FIR forms often print it)."""
+    if alias.isascii() and alias.isalpha() and 2 <= len(alias) <= 5:
+        return r"(?<![a-z])" + r"\.?\s?".join(re.escape(ch) for ch in alias) + r"\.(?![a-z])"
+    return None
+
+
 def _alias_spans(text: str, sources: Dict) -> List[tuple]:
     lowered = text.lower()
     spans = []
@@ -40,12 +58,25 @@ def _alias_spans(text: str, sources: Dict) -> List[tuple]:
         if source.kind == "constitution":
             continue
         for alias in source.aliases:
-            pattern = re.escape(alias)
+            patterns = [re.escape(alias)]
             if alias.isascii():
-                pattern = r"\b" + pattern + r"\b"
-            for match in re.finditer(pattern, lowered):
-                spans.append((match.start(), match.end(), source.id))
-    return spans
+                patterns = [r"\b" + patterns[0] + r"\b"]
+                dotted = _dotted(alias)
+                if dotted:
+                    patterns.append(dotted)
+            for pattern in patterns:
+                for match in re.finditer(pattern, lowered):
+                    spans.append((match.start(), match.end(), source.id))
+    for pattern in REPEALED_CODES.values():
+        for match in re.finditer(pattern, lowered):
+            spans.append((match.start(), match.end(), OLD_LAW))
+    # A longer alias wins over one it contains ("b.n.s.s." over "b.n.s.").
+    spans.sort(key=lambda s: (s[0], -(s[1] - s[0])))
+    kept = []
+    for span in spans:
+        if not any(k[0] <= span[0] and span[1] <= k[1] and k != span for k in kept):
+            kept.append(span)
+    return kept
 
 
 def find_references(text: str, sources: Dict) -> List[Reference]:
@@ -60,7 +91,7 @@ def find_references(text: str, sources: Dict) -> List[Reference]:
         add(Reference("coi", "Article", match.group(1).replace(" ", "").upper()))
 
     spans = _alias_spans(text, sources)
-    acts_in_text = {span[2] for span in spans}
+    acts_in_text = {span[2] for span in spans if span[2] != OLD_LAW}
     section_hits = [(m.start(), m.end(), m.group(1).upper()) for m in SECTION_PATTERN.finditer(text)]
     # "BNS 103" / "BNSS s. 35" (Act name first, then the number)
     for start, end, source_id in spans:
@@ -71,12 +102,14 @@ def find_references(text: str, sources: Dict) -> List[Reference]:
     for hit in section_hits:
         start, end, number = hit[0], hit[1], hit[2]
         if len(hit) == 4:
-            add(Reference(hit[3], "Section", number))
+            if hit[3] != OLD_LAW:
+                add(Reference(hit[3], "Section", number))
             continue
         near = [s for s in spans if s[0] - NEAR_CHARS <= end and s[1] + NEAR_CHARS >= start]
         if near:
             nearest = min(near, key=lambda s: min(abs(s[0] - end), abs(start - s[1])))
-            add(Reference(nearest[2], "Section", number))
+            if nearest[2] != OLD_LAW:   # an old-code number is not a BNS/BNSS/BSA number
+                add(Reference(nearest[2], "Section", number))
         elif len(acts_in_text) == 1:
             add(Reference(next(iter(acts_in_text)), "Section", number))
         else:

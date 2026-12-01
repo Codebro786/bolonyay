@@ -8,6 +8,26 @@
 
 ---
 
+## BoloNyay 2.0 web app
+
+A full website (React + FastAPI) on top of the same tested legal engine:
+
+- **Ask**: describe a problem by typing or speaking (Hindi/English). The answer is streamed with live progress and laid out like a legal memo, with verified citations, the official text on demand, follow-up questions, next steps, Listen, Copy, Save as PDF and Share.
+- **Explain a document**: upload an FIR, legal notice or court order (PDF/.txt). You get a plain-language summary, dates and deadlines, what to do, the laws it cites (verified), and a warning when it cites repealed IPC/CrPC sections.
+- **Draft a letter**: a complaint to the SP when an FIR is refused (BNSS 173(4)), an RTI application (RTI s. 6), or a consumer complaint (CPA s. 35). Names, addresses and dates are inserted exactly as typed, and the letter prints or saves to PDF with correct Hindi shaping.
+- **Browse the law**: all 1,701 provisions of the six laws, searchable with hybrid (meaning + keyword) search.
+- Six laws: the Constitution, BNS, BNSS, BSA, the **RTI Act 2005** and the **Consumer Protection Act 2019**.
+
+Run locally:
+
+```bash
+pip install -r requirements.txt
+cd frontend && npm ci && npm run build && cd ..
+uvicorn backend.server:app --port 8000
+```
+
+Then open http://localhost:8000. To deploy, see DEPLOYMENT.md, section "Web app (Docker / Hugging Face Spaces)". The Streamlit app (`app.py`) still works as before.
+
 ## Screenshots
 
 | Home | Answer with sources | Hindi + voice |
@@ -127,7 +147,7 @@ pytest                   # + retrieval recall and offline agent run (builds an i
 | :--- | :--- | :--- |
 | `GROQ_API_KEY` | Yes for LLM answers and voice input | Groq API key |
 | `GROQ_MODEL` | No | Groq chat model (default `openai/gpt-oss-120b`; falls back to `GROQ_FALLBACK_MODEL`, default `openai/gpt-oss-20b`, on errors or rate limits) |
-| `GROQ_MAX_TOKENS` | No | Max answer tokens (default 1000). Keep at or below your Groq tier's output-tokens-per-minute limit |
+| `GROQ_MAX_TOKENS` | No | Max English answer tokens (default 1200). Hindi answers always get at least 2200, because Devanagari needs about 3× the tokens |
 | `ENABLE_EVALUATION` | No | `true` shows the benchmark panel, which makes ~10 LLM calls per run. Leave off on a public site |
 | `ALLOW_INDEX_REBUILD` | No | `true` shows a rebuild button if the index is missing or incompatible (emergency only) |
 | `CHROMA_DIR` | No | Override where the generated index is stored |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+- Fixed: Hindi answers failed (cut off at the 1,000-token limit); per-language budgets and retries.
+- New React + FastAPI website: Ask (streamed), Explain a document, Draft a letter, Browse the law; bilingual; dark mode; print to PDF.
+- Added the RTI Act 2005 and the Consumer Protection Act 2019 (1,701 provisions).
+- Hybrid BM25 + semantic retrieval; better citation detection (B.N.S.S., Hindi abbreviations, IPC numbers).
+
 ## [1.0.0] — 2026-11-14 (not yet released)
 
 ### Added

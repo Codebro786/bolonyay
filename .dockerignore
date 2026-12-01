@@ -1,0 +1,8 @@
+.git
+**/node_modules
+frontend/dist
+chroma_db
+.pytest_cache
+**/__pycache__
+.env
+.streamlit/secrets.toml

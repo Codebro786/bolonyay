@@ -35,8 +35,8 @@ def test_manifest_records_everything_needed_to_reproduce(manifest):
     assert components["chromadb"] and components["chroma_hnswlib"]
     recorded = {d["id"]: d["sha256"] for d in components["documents"]}
     assert recorded == {sid: s.sha256 for sid, s in sources_by_id().items()}
-    assert set(recorded) == {"coi", "bns", "bnss", "bsa"}
-    assert manifest["stats"]["provisions"] == 1563
+    assert set(recorded) == {"coi", "bns", "bnss", "bsa", "rti", "cpa"}
+    assert manifest["stats"]["provisions"] == 1701
     assert manifest["stats"]["chunks"] == sum(s["chunks"] for s in manifest["stats"]["per_source"].values())
 
 
@@ -75,7 +75,7 @@ def empty_index_dir(tmp_path, monkeypatch):
 
 
 @pytest.mark.slow
-def test_fresh_folder_loads_prebuilt_index_and_retrieves_all_four_texts(empty_index_dir):
+def test_fresh_folder_loads_prebuilt_index_and_retrieves_all_six_texts(empty_index_dir):
     from src.engine import NyayaEngine
 
     started = time.perf_counter()
@@ -85,7 +85,7 @@ def test_fresh_folder_loads_prebuilt_index_and_retrieves_all_four_texts(empty_in
 
     assert engine.restored_bundle is True
     assert (empty_index_dir / INDEX_MARKER).exists()
-    assert result == {"rebuilt": False, "origin": "prebuilt index (index/)", "chunks": 5866, "provisions": 1563}
+    assert result == {"rebuilt": False, "origin": "prebuilt index (index/)", "chunks": 6515, "provisions": 1701}
     assert elapsed < 120, f"startup took {elapsed:.0f}s"
 
     exact = {
@@ -93,6 +93,8 @@ def test_fresh_folder_loads_prebuilt_index_and_retrieves_all_four_texts(empty_in
         "Explain BNS Section 103": ("bns", "103"),
         "What does Section 58 BNSS say?": ("bnss", "58"),
         "Section 63 of the Bharatiya Sakshya Adhiniyam": ("bsa", "63"),
+        "What does Section 6 of the RTI Act say?": ("rti", "6"),
+        "Consumer Protection Act Section 35": ("cpa", "35"),
     }
     for query, (source_id, number) in exact.items():
         top = engine.retrieve_provisions(query)[0]
@@ -104,6 +106,12 @@ def test_fresh_folder_loads_prebuilt_index_and_retrieves_all_four_texts(empty_in
     assert any(e.source.id == "bns" for e in semantic("punishment for cheating someone out of money"))
     assert any(e.source.id == "bnss" for e in semantic("police must produce an arrested person before a magistrate"))
     assert any(e.source.id == "bsa" for e in semantic("admissibility of electronic records as evidence"))
+    assert any(e.source.id == "rti" for e in semantic("request information from a public authority"))
+    assert any(e.source.id == "cpa" for e in semantic("complaint about defective goods to the district commission"))
+
+    keyword = engine.provision_retriever.keyword
+    assert ("rti", "19") in {(e.source.id, e.provision.number) for e in keyword("first appeal against the public information officer")}
+    assert ("bnss", "482") in {(e.source.id, e.provision.number) for e in keyword("anticipatory bail")}
 
 
 @pytest.mark.slow

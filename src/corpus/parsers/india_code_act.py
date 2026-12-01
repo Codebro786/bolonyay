@@ -8,6 +8,7 @@ Chapter and PDF pages. Schedules (tables and forms) are not parsed yet.
 
 import bisect
 import re
+from collections import Counter
 from typing import List
 
 from ..models import LegalSource, Provision
@@ -67,6 +68,51 @@ def _int_to_roman(value: int) -> str:
     return out
 
 
+_WORD = re.compile(r"[A-Za-z]+")
+# Real words that must never be glued to a neighbour ("any one", "be fore" stays
+# a pair only if "before" is rarer, which it never is for these).
+_COMMON = {
+    "a", "an", "the", "of", "in", "on", "to", "by", "or", "and", "for", "any", "one", "be", "is",
+    "as", "at", "it", "no", "not", "all", "if", "he", "she", "his", "her", "may", "such", "that",
+    "this", "with", "from", "under", "other", "shall", "where", "which", "who", "was", "are", "has",
+    "have", "had", "made", "out", "up", "so", "do", "per", "its", "into", "over", "time", "case",
+    "act", "part", "some", "own", "every", "where", "there", "here", "with", "set", "off", "down",
+}
+
+
+def _vocabulary(body: str) -> Counter:
+    return Counter(w.lower() for w in _WORD.findall(body))
+
+
+def repair_split_words(text: str, vocab: Counter) -> str:
+    """Join word fragments split by the PDF's text layer ("Req uest" -> "Request").
+
+    Adjacent fragments are joined only when the joined word occurs intact
+    elsewhere in the same Act more often than a fragment does on its own. A
+    common word ("of fice") is joined only to a fragment that is not a word, so
+    real word pairs ("of the", "any one") are never merged."""
+    tokens = re.split(r"( )", text)
+    out = []
+    for token in tokens:
+        if out and token and token != " " and len(out) >= 2 and out[-1] == " ":
+            left = out[-2]
+            if _WORD.fullmatch(left) and _WORD.fullmatch(token) and token[0].islower():
+                merged = vocab[(left + token).lower()]
+                l_count, r_count = vocab[left.lower()], vocab[token.lower()]
+                l_common, r_common = left.lower() in _COMMON, token.lower() in _COMMON
+                if merged and not (l_common and r_common):
+                    if l_common or r_common:
+                        other = r_count if l_common else l_count
+                        ok = other <= 2 and merged >= 3
+                    else:
+                        ok = min(l_count, r_count) < merged or min(l_count, r_count) <= 3
+                    if ok:
+                        out[-2:] = [left + token]
+                        continue
+        out.append(token)
+    return "".join(out)
+
+
 class IndiaCodeActParser:
     name = "india_code_act"
 
@@ -94,6 +140,7 @@ class IndiaCodeActParser:
             index = bisect.bisect_right(chapter_starts, position) - 1
             return chapters[index][1] if index >= 0 else ""
 
+        vocab = _vocabulary(body)
         heads = self._find_sections(body)
         body_end = self._body_end(body, heads[-1][0] if heads else 0)
         provisions = []
@@ -104,6 +151,7 @@ class IndiaCodeActParser:
                 end = chapter_starts[next_chapter]
             raw = trim_trailing(body[content_start:end])
             heading = re.sub(r"^\d{1,2}\[|[\[\]]", "", tidy_provision_text(head)).strip(" .")
+            heading = repair_split_words(heading, vocab)
             provisions.append(Provision(
                 source_id=source.id,
                 unit="Section",

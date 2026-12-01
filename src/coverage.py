@@ -1,9 +1,10 @@
 """What BoloNyay 1.0's verified texts do NOT cover.
 
-The corpus is the Constitution, BNS, BNSS and BSA. Many everyday disputes are
+The corpus is the Constitution, BNS, BNSS, BSA, the RTI Act 2005 and the
+Consumer Protection Act 2019. Many everyday disputes are
 governed by other laws. When a question touches one of these areas the answer
 says so plainly, names the governing law, and still shows any genuinely
-relevant provisions from the four texts (e.g. cheating under BNS for a
+relevant provisions from the verified texts (e.g. cheating under BNS for a
 fraudulent seller). Phase B: remove an entry when its Act is added to the corpus.
 """
 
@@ -11,14 +12,6 @@ import re
 from typing import Dict, List
 
 UNSUPPORTED_AREAS = [
-    {
-        "id": "consumer",
-        "keywords": ["consumer", "defective", "refund", "replacement", "warranty", "guarantee card",
-                     "deficiency in service", "e-commerce", "online order", "shopkeeper refused",
-                     "उपभोक्ता", "रिफंड", "खराब सामान", "वारंटी", "पैसे वापस"],
-        "law_en": "Consumer Protection Act, 2019 (complaints go to the District Consumer Commission)",
-        "law_hi": "उपभोक्ता संरक्षण अधिनियम, 2019 (शिकायत ज़िला उपभोक्ता आयोग में)",
-    },
     {
         "id": "family",
         "keywords": ["divorce", "custody", "alimony", "marriage registration", "adoption",
@@ -42,12 +35,6 @@ UNSUPPORTED_AREAS = [
                   "the Constitution's Article 23 covers only forced labour",
         "law_hi": "श्रम कानून (जैसे वेतन संहिता, 2019; औद्योगिक संबंध संहिता, 2020) — "
                   "संविधान का अनुच्छेद 23 केवल बेगार/जबरन श्रम पर लागू होता है",
-    },
-    {
-        "id": "rti",
-        "keywords": ["rti", "right to information", "सूचना का अधिकार", "आरटीआई"],
-        "law_en": "Right to Information Act, 2005",
-        "law_hi": "सूचना का अधिकार अधिनियम, 2005",
     },
     {
         "id": "cyber",
@@ -79,7 +66,7 @@ UNSUPPORTED_AREAS = [
 
 
 def unsupported_areas(query: str) -> List[Dict]:
-    """Areas of law the query touches that BoloNyay's four texts do not cover."""
+    """Areas of law the query touches that BoloNyay's verified texts do not cover."""
     text = f" {(query or '').lower()} "
     found = []
     for area in UNSUPPORTED_AREAS:
