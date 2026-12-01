@@ -152,7 +152,11 @@ def build_agent_query(query: str, history: List[Turn]) -> str:
         return query
     awaiting = bool(assistants and assistants[-1].missing_facts)
     normalized = query.strip().lower()
-    if not continues_previous(query, awaiting, is_greeting_query(normalized), is_off_topic_query(normalized)):
+    # The web app's "Answer" button pre-fills one of the assistant's questions.
+    answers_question = awaiting and any(
+        normalized.startswith(q.strip().lower().rstrip("?？।").strip()[:40]) for q in assistants[-1].missing_facts if q.strip())
+    if not answers_question and not continues_previous(query, awaiting, is_greeting_query(normalized),
+                                                       is_off_topic_query(normalized)):
         return query
     questions = assistants[-1].missing_facts if assistants else []
     asked = ("\nQuestions the assistant asked: " + " | ".join(questions)) if questions else ""
