@@ -16,10 +16,12 @@ STRINGS = {
         "tagline_hi": "आपकी बात, आपके अधिकार।",
         "welcome_title": "Tell us what happened. We'll show you the law.",
         "welcome_text": "Describe your situation in simple words, by speaking or typing, in English or Hindi. "
-                        "BoloNyay finds the exact provisions of the Constitution, BNS, BNSS and BSA, explains "
+                        "BoloNyay finds the exact provisions of the Constitution, BNS, BNSS, BSA, the RTI Act and the "
+                        "Consumer Protection Act, explains "
                         "how they may apply, and suggests lawful next steps.",
         "coverage_note": "Covers: Constitution of India · Bharatiya Nyaya Sanhita (BNS) · Bharatiya Nagarik "
-                         "Suraksha Sanhita (BNSS) · Bharatiya Sakshya Adhiniyam (BSA)",
+                         "Suraksha Sanhita (BNSS) · Bharatiya Sakshya Adhiniyam (BSA) · Right to Information Act, 2005 · "
+                         "Consumer Protection Act, 2019",
         "input_placeholder": "Describe your problem…",
         "new_chat": "New chat",
         "language": "Language",
@@ -87,10 +89,11 @@ STRINGS = {
         "tagline_hi": "आपकी बात, आपके अधिकार।",
         "welcome_title": "बताइए क्या हुआ। हम आपको कानून दिखाएँगे।",
         "welcome_text": "अपनी समस्या आसान शब्दों में बोलकर या लिखकर बताइए — हिंदी या अंग्रेज़ी में। बोलो न्याय संविधान, "
-                        "BNS, BNSS और BSA के सटीक प्रावधान खोजता है, बताता है कि वे कैसे लागू हो सकते हैं, और "
+                        "BNS, BNSS, BSA, सूचना का अधिकार अधिनियम और उपभोक्ता संरक्षण अधिनियम के सटीक प्रावधान खोजता है, बताता है कि वे कैसे लागू हो सकते हैं, और "
                         "कानूनी अगले कदम सुझाता है।",
         "coverage_note": "शामिल कानून: भारत का संविधान · भारतीय न्याय संहिता (BNS) · भारतीय नागरिक सुरक्षा संहिता "
-                         "(BNSS) · भारतीय साक्ष्य अधिनियम (BSA)",
+                         "(BNSS) · भारतीय साक्ष्य अधिनियम (BSA) · सूचना का अधिकार अधिनियम, 2005 · "
+                         "उपभोक्ता संरक्षण अधिनियम, 2019",
         "input_placeholder": "अपनी समस्या लिखें…",
         "new_chat": "नई बातचीत",
         "language": "भाषा",
