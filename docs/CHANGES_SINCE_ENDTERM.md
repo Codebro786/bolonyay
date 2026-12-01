@@ -161,6 +161,16 @@ theme) still read as a generic AI-made page. The new rules are written down in `
 
 ---
 
+## 9. README screenshots and welcome text (1 Dec 2026)
+
+- The README now has real screenshots, on laptop and phone, in light mode and AMOLED-black
+  dark mode, including a live Hindi answer. Earlier it only had placeholders. The images are
+  in `docs/screenshots/`.
+- The Streamlit welcome text and the "Covers" line (English and Hindi) now list all six laws.
+  They still said four after the RTI and Consumer Protection Acts were added.
+
+---
+
 ## Still pending for the 8th semester (always the last section)
 
 - Host the new website publicly (Hugging Face Spaces) and update the YUKTI entry with its link.
