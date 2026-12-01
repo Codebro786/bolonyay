@@ -36,6 +36,7 @@ logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
 
 import hashlib
 import json
+import re
 import shutil
 import time
 from pathlib import Path
@@ -488,7 +489,15 @@ class NyayaEngine:
 
 
     def transcribe_audio(self, audio_file, language="English"):
-        """Transcribe audio in the language selected by the user."""
+        """Transcribe Hindi or English speech, whatever language the UI is set to.
+
+        Forcing the UI language broke voice input: Hindi spoken with the UI on
+        English was "translated" by Whisper into unrelated English (and echoed
+        the prompt). So Whisper first detects the spoken language; Hindi (or
+        Hindi that Whisper labels Urdu) is then transcribed again with
+        language="hi" so the text is in Devanagari. `language` (the UI choice)
+        is only a tie-breaker when detection fails.
+        """
         try:
             from groq import Groq
 
@@ -501,30 +510,22 @@ class NyayaEngine:
                 raise ValueError("The recording is empty.")
             if len(audio_bytes) > MAX_AUDIO_BYTES:
                 raise ValueError("The recording is too long. Please keep it under about 2 minutes.")
+            name = os.path.basename(getattr(audio_file, "name", "") or "recorded_audio.wav")
+            model = os.getenv("GROQ_STT_MODEL") or "whisper-large-v3-turbo"
 
-            if language.startswith("Hindi"):
-                whisper_language = "hi"
-                prompt = (
-                    "यह भारतीय कानूनी सहायता से जुड़ी बातचीत है। "
-                    "वक्ता हिंदी बोल रहा है। हिंदी को केवल देवनागरी लिपि में लिखें। "
-                    "उर्दू लिपि या रोमन हिंदी का प्रयोग न करें।"
-                )
-            else:
-                whisper_language = "en"
-                prompt = (
-                    "Indian legal assistance, Indian names, "
-                    "Constitution of India and legal terminology."
-                )
+            def run(**kwargs):
+                return client.audio.transcriptions.create(file=(name, audio_bytes), model=model, **kwargs)
 
-            transcription = client.audio.transcriptions.create(
-                file=(os.path.basename(getattr(audio_file, "name", "") or "recorded_audio.wav"), audio_bytes),
-                model=os.getenv("GROQ_STT_MODEL") or "whisper-large-v3-turbo",  # ~same accuracy, faster
-                language=whisper_language,
-                prompt=prompt,
-                response_format="text"
-            )
-
-            return transcription
+            detected = run(response_format="verbose_json")
+            spoken = str(getattr(detected, "language", "") or "").lower()
+            text = (getattr(detected, "text", "") or "").strip()
+            hindi_like = spoken in {"hindi", "hi", "urdu", "ur"} or re.search(r"[\u0600-\u06ff]", text)
+            if not spoken and str(language).startswith("Hindi"):
+                hindi_like = True
+            if hindi_like and not re.search(r"[\u0900-\u097f]", text) or hindi_like and spoken in {"urdu", "ur"}:
+                text = str(run(language="hi", response_format="text",
+                               prompt="यह भारतीय कानूनी सहायता से जुड़ी बातचीत है। हिंदी को देवनागरी लिपि में लिखें।") or "").strip()
+            return text
 
         except Exception as e:
             raise RuntimeError(f"Voice transcription failed: {str(e)}")

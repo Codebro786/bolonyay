@@ -1,5 +1,7 @@
 import { Mic, RotateCcw } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ARRIVE } from "../lib/motion";
 import { Link } from "react-router-dom";
 import { AnswerMemo } from "../components/Answer";
 import { ErrorNotice, ProgressSteps } from "../components/common";
@@ -155,17 +157,19 @@ export function AskPage() {
         <div className="thread">
           {turns.map((turn) => (
             <div key={turn.id} style={{ display: "grid", gap: 16 }}>
-              <div className="turn-user">
+              <motion.div className="turn-user" {...ARRIVE}>
                 <div className="who">{turn.fromVoice && <Mic aria-hidden="true" />}{turn.fromVoice ? t.youSaid : t.you}</div>
                 <p>{turn.question}</p>
-              </div>
+              </motion.div>
+              <AnimatePresence mode="wait">
               {turn.result && (
-                <AnswerMemo result={turn.result} autoSpeak={turn.fromVoice && turn === last}
+                <motion.div key="answer" {...ARRIVE}><AnswerMemo result={turn.result} autoSpeak={turn.fromVoice && turn === last}
                   onFollowUp={(q) => setPrefill({ text: `${q.replace(/[?？।]\s*$/, "")}: `, nonce: Date.now() })}
-                  onRetry={() => retry(turn)} />
+                  onRetry={() => retry(turn)} /></motion.div>
               )}
-              {turn.error != null && <ErrorNotice error={turn.error} onRetry={() => retry(turn)} />}
-              {!turn.result && turn.error == null && <ProgressSteps steps={turn.steps} />}
+              {turn.error != null && <motion.div key="error" {...ARRIVE}><ErrorNotice error={turn.error} onRetry={() => retry(turn)} /></motion.div>}
+              {!turn.result && turn.error == null && <motion.div key="progress" {...ARRIVE}><ProgressSteps steps={turn.steps} /></motion.div>}
+              </AnimatePresence>
             </div>
           ))}
           <div ref={endRef} />

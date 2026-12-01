@@ -1,4 +1,5 @@
 import { StrictMode, useCallback, useEffect, useMemo, useState } from "react";
+import { MotionConfig } from "motion/react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
@@ -62,6 +63,7 @@ function App() {
 
   return (
     <SettingsContext.Provider value={settings}>
+      <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
@@ -76,6 +78,7 @@ function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+      </MotionConfig>
     </SettingsContext.Provider>
   );
 }
