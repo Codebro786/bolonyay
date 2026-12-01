@@ -1,6 +1,7 @@
 import { CalendarClock, FileText, Printer, ShieldCheck, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { CopyButton, ErrorNotice, Notice, PageHead, ProvisionCard, SourceMeta } from "../components/common";
+import { Segmented } from "../components/Segmented";
 import { api, ApiError } from "../lib/api";
 import { STRINGS, useSettings } from "../lib/i18n";
 import type { DocumentResult, Lang } from "../lib/types";
@@ -102,10 +103,7 @@ export function DocumentPage() {
 
           <div className="row">
             <span className="small">{t.doc.language}</span>
-            <div className="seg" role="group" aria-label={t.doc.language}>
-              <button aria-pressed={answerLang === "en"} onClick={() => setAnswerLang("en")}>English</button>
-              <button aria-pressed={answerLang === "hi"} onClick={() => setAnswerLang("hi")} lang="hi">हिन्दी</button>
-            </div>
+            <Segmented value={answerLang} onChange={setAnswerLang} label={t.doc.language} options={[{ value: "en", label: "English" }, { value: "hi", label: "हिन्दी", lang: "hi" }]} />
             <span className="spacer" />
             <button className="btn btn-primary" onClick={explain} disabled={!file || busy}>
               {busy ? <><span className="spinner" aria-hidden="true" />{t.doc.working}</> : t.doc.explain}

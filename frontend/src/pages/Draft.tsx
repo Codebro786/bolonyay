@@ -1,6 +1,7 @@
 import { Building2, FileSignature, Pencil, Printer, ShieldAlert, ShoppingBag } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton, ErrorNotice, Notice, PageHead, ProvisionCard, SourceMeta } from "../components/common";
+import { Segmented } from "../components/Segmented";
 import { api, ApiError } from "../lib/api";
 import { STRINGS, useSettings } from "../lib/i18n";
 import type { DraftTemplate, Lang, Letter } from "../lib/types";
@@ -77,19 +78,19 @@ export function DraftPage() {
           <>
             <section aria-labelledby="choose" className="no-print">
               <h2 id="choose" className="side-title" style={{ marginBottom: 12 }}>{t.draft.choose}</h2>
-              <div className="templates">
+              <ul className="templates">
                 {templates.map((tpl) => {
                   const Icon = ICONS[tpl.id] || FileSignature;
                   return (
-                    <button key={tpl.id} className="template" aria-pressed={chosen === tpl.id} onClick={() => { setChosen(tpl.id); setFieldError(null); }}>
+                    <li key={tpl.id}><button className="template" aria-pressed={chosen === tpl.id} onClick={() => { setChosen(tpl.id); setFieldError(null); }}>
                       <Icon aria-hidden="true" />
                       <strong>{lang === "hi" ? tpl.title_hi : tpl.title_en}</strong>
                       <span>{lang === "hi" ? tpl.description_hi : tpl.description_en}</span>
-                      <span className="cite">{tpl.anchors.join(" · ")}</span>
-                    </button>
+                      <span className="cite">{tpl.anchors.join(", ")}</span>
+                    </button></li>
                   );
                 })}
-              </div>
+              </ul>
             </section>
 
             {template && (
@@ -98,10 +99,7 @@ export function DraftPage() {
                   <h2 id="details" style={{ fontSize: 22 }}>{t.draft.details}</h2>
                   <span className="spacer" />
                   <span className="small">{t.draft.language}</span>
-                  <div className="seg" role="group" aria-label={t.draft.language}>
-                    <button aria-pressed={letterLang === "en"} onClick={() => setLetterLang("en")}>English</button>
-                    <button aria-pressed={letterLang === "hi"} onClick={() => setLetterLang("hi")} lang="hi">हिन्दी</button>
-                  </div>
+                  <Segmented value={letterLang} onChange={setLetterLang} label={t.draft.language} options={[{ value: "en", label: "English" }, { value: "hi", label: "हिन्दी", lang: "hi" }]} />
                 </div>
                 <form className="form" onSubmit={(e) => { e.preventDefault(); void write(); }} noValidate>
                   {template.fields.map((f) => {

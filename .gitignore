@@ -53,8 +53,11 @@ Thumbs.db
 *.pdf
 !data/*.pdf
 
-# --- Local tooling ---
-.claude/
+# --- Local tooling (shared skills, hooks and settings are committed) ---
+.claude/*
+!.claude/skills/
+!.claude/hooks/
+!.claude/settings.json
 
 # Student submission documents (report kit, logs, viva guide)
 submission/

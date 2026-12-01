@@ -278,7 +278,7 @@ except Exception:
 
 def render_voice_panel():
     """Prominent microphone: record -> transcribe -> sent automatically."""
-    with st.container(border=True):
+    with st.container(key="voice_panel"), st.container(border=True):
         st.markdown(f'<div class="bn-voice-title">{strings["voice_title"]}</div>', unsafe_allow_html=True)
         st.caption(strings["voice_help"])
         if has_groq_key():

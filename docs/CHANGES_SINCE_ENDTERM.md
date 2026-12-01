@@ -129,6 +129,38 @@ Hindi and to English. All four combinations now give the correct text.
 
 ---
 
+## 8. Redesign: Apple-style monochrome, AMOLED black, Liquid Glass (1 Dec 2026)
+
+**Why:** the earlier look (navy and ivory with serif headings, and the original green Streamlit
+theme) still read as a generic AI-made page. The new rules are written down in `CLAUDE.md`
+("UI rules") so every future change follows them.
+
+- **Colours:** light canvas `#F5F5F7`. Dark mode is **pure black `#000000`**, so AMOLED phone
+  screens switch those pixels off (better contrast, less battery). One accent colour, system
+  blue `#007AFF` (`#0A84FF` in dark mode). No purple, indigo or violet anywhere.
+- **Liquid Glass** (`backdrop-filter: blur(24px) saturate(180%)`, translucent fill, specular rim)
+  only on floating chrome: the header, the prompt bar, the language pill and the phone tab bar.
+  Answers and official legal text stay on solid cards so they are easy to read.
+- **Type:** the system font (SF Pro on Apple devices), with Noto Sans Devanagari for Hindi on
+  Android and Windows. Display text tracked at -0.02em; every tap target at least 44 px.
+- **Motion (React site):** `motion` (Framer Motion) with one spring (stiffness 380, damping 30,
+  mass 0.8) for message arrivals, the official-text reveal and the nav and segmented-control
+  indicators. The Speak button morphs into the voice bar with a live waveform (`layoutId`).
+  Reduced-motion settings are respected.
+- **Streamlit app** (`ui/theme.py` rewritten on the same tokens): glass header pill, glass chat
+  bar, blue user bubbles, solid answer cards, a segmented language switch, and the toolbar kept
+  on one row on phones. The emoji icons were removed.
+- **Tooling:**
+  - Anthropic's `frontend-design` skill is installed in `.claude/skills/`.
+  - A `PostToolUse` hook (`.claude/hooks/no-ai-slop.mjs`, set up in `.claude/settings.json`)
+    rejects any UI file containing `purple-`, `indigo-`, `violet-`, `fuchsia-` or `bg-clip-text`.
+- **Checks:** all 173 tests pass (two theme tests updated for the new labels and colours). The
+  React build is clean, and every frontend file passes the hook. Screenshots were checked in
+  light and dark mode, at desktop and 390 px phone width, with a live Hindi answer, and with no
+  horizontal scrolling.
+
+---
+
 ## Still pending for the 8th semester (always the last section)
 
 - Host the new website publicly (Hugging Face Spaces) and update the YUKTI entry with its link.

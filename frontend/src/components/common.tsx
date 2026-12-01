@@ -1,5 +1,7 @@
 import { AlertTriangle, Check, ChevronRight, ExternalLink, Info, Loader2, Square, Volume2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { SPRING } from "../lib/motion";
 import { api, ApiError } from "../lib/api";
 import { errorText, useSettings } from "../lib/i18n";
 import type { Lang, SourceRef, Step } from "../lib/types";
@@ -47,10 +49,17 @@ export function ProvisionCard({ citation, label, heading, why, text, meta, badge
         <ChevronRight aria-hidden="true" />
         {open ? t.hideOfficial : t.showOfficial}
       </button>
-      <div className="official" id={id} hidden={!open}>
-        <p className="official-label">{t.officialText} · {citation}</p>
-        <p className="statute" lang="en">{text}</p>
-      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div className="official" id={id} key="official"
+            initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={SPRING}>
+            <p className="official-label">{t.officialText}: {citation}</p>
+            <p className="statute" lang="en">{text}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Printed answers always include the official text. */}
+      <div className="official print-only"><p className="statute" lang="en">{text}</p></div>
     </article>
   );
 }
@@ -60,7 +69,7 @@ export function SourceMeta({ source }: { source: SourceRef }) {
   return (
     <>
       {source.via && <span className="tag">{t.matched[source.via] || source.via}</span>}
-      <span>{source.source} · {t.page} {source.page}{source.page_end && source.page_end !== source.page ? `–${source.page_end}` : ""}</span>
+      <span>{source.source}, {t.page} {source.page}{source.page_end && source.page_end !== source.page ? `–${source.page_end}` : ""}</span>
       {source.official_url && (
         <a href={source.official_url} target="_blank" rel="noreferrer" className="row" style={{ gap: 4 }}>
           {t.openSource} <ExternalLink size={12} aria-hidden="true" />

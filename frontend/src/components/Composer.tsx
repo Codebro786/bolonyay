@@ -1,5 +1,7 @@
 import { ArrowUp, Mic, Square } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SPRING } from "../lib/motion";
 import { api, ApiError } from "../lib/api";
 import { errorText, useSettings } from "../lib/i18n";
 
@@ -140,7 +142,7 @@ export function Composer({ onSubmit, busy, followUp, autoFocus, voiceEnabled = t
 
   const recording = recorder.state === "recording";
   return (
-    <div className="composer">
+    <motion.div layout transition={SPRING} className="composer glass">
       <label htmlFor="question" className="sr-only">{t.placeholder}</label>
       <textarea
         id="question"
@@ -160,29 +162,34 @@ export function Composer({ onSubmit, busy, followUp, autoFocus, voiceEnabled = t
         disabled={recording || mic === "transcribing"}
       />
       <div className="composer-bar">
-        {voiceEnabled && (
-          <button type="button" className={`mic${recording ? " live" : ""}`} onClick={toggleMic}
-            disabled={busy || mic === "transcribing"} aria-pressed={recording}>
-            {recording ? <><span className="dot" aria-hidden="true" /><Square aria-hidden="true" />{t.stopRecording}</> : <><Mic aria-hidden="true" />{t.record}</>}
+        <AnimatePresence initial={false} mode="popLayout">
+          {voiceEnabled && !recording && (
+            <motion.button key="mic" layoutId="voice" transition={SPRING} type="button" className="mic" onClick={toggleMic}
+              disabled={busy || mic === "transcribing"} aria-pressed={false}>
+              <Mic aria-hidden="true" />{t.record}
+            </motion.button>
+          )}
+          {recording && (
+            <motion.div key="bar" layoutId="voice" transition={SPRING} className="voicebar" role="status">
+              <span className="meter" aria-hidden="true">
+                {recorder.levels.map((v, i) => <i key={i} style={{ height: `${5 + v * 17}px` }} />)}
+              </span>
+              <span>{t.recording}</span>
+              <span className="count" style={{ color: "inherit" }}>{recorder.seconds}s</span>
+              <button type="button" className="stop" onClick={toggleMic} aria-label={t.stopRecording}><Square aria-hidden="true" /></button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {mic === "transcribing" && <span className="mic-status" role="status"><span className="spinner" aria-hidden="true" />{t.transcribing}</span>}
+        {!recording && <span className="spacer" />}
+        {text.length > MAX_CHARS * 0.8 && <span className="count">{text.length}/{MAX_CHARS}</span>}
+        {!recording && (
+          <button type="button" className="btn btn-primary send" onClick={submit} disabled={!text.trim() || busy} aria-label={t.send} title={t.send}>
+            {busy ? <span className="spinner" aria-hidden="true" /> : <ArrowUp aria-hidden="true" strokeWidth={2.6} />}
           </button>
         )}
-        {recording && (
-          <span className="mic-status" role="status">
-            <span className="meter" aria-hidden="true">
-              {recorder.levels.map((v, i) => <i key={i} style={{ height: `${4 + v * 14}px` }} />)}
-            </span>
-            {t.recording} <span className="count">{recorder.seconds}s</span>
-          </span>
-        )}
-        {mic === "transcribing" && <span className="mic-status" role="status"><span className="spinner" aria-hidden="true" />{t.transcribing}</span>}
-        <span className="spacer" />
-        {text.length > MAX_CHARS * 0.8 && <span className="count">{text.length}/{MAX_CHARS}</span>}
-        <button type="button" className="btn btn-primary" onClick={submit} disabled={!text.trim() || busy || recording}>
-          {busy ? <span className="spinner" aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
-          {t.send}
-        </button>
       </div>
-      {micError && <p className="field-error" role="alert" style={{ margin: 0 }}>{micError}</p>}
-    </div>
+      {micError && <p className="field-error" role="alert" style={{ margin: "0 10px 4px" }}>{micError}</p>}
+    </motion.div>
   );
 }

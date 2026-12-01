@@ -84,7 +84,7 @@ def render_analysis(analysis: LegalAnalysis, strings):
 
     if analysis.missing_facts:
         parts.append(
-            f'<div class="bn-followup"><div class="bn-followup-title">❓ {esc(h["missing_facts"])}</div>'
+            f'<div class="bn-followup"><div class="bn-followup-title">{esc(h["missing_facts"])}</div>'
             f'<div class="bn-followup-hint">{esc(strings["followup_prompt"])}</div>'
             f'{_list(analysis.missing_facts, numbered=True)}'
             f'<div class="bn-followup-hint">{esc(strings["answer_followup"])}</div></div>'
