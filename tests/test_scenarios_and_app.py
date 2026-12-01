@@ -135,7 +135,7 @@ def _all_text(app):
 
 def test_app_starts_in_english(app):
     assert not app.exception
-    assert any("Speak your problem" in m.value for m in app.markdown)
+    assert app.chat_input[0].placeholder == "Describe your problem…"          # chat bar with the mic beside it
     assert any("Tell us what happened" in m.value for m in app.markdown)
     assert any("Voice input is not available" in i.value for i in app.info)  # no key -> graceful
     labels = [b.label for b in app.button]
@@ -167,7 +167,7 @@ def test_github_profile_button_present():
 def test_app_switches_to_hindi(app):
     app.radio[0].set_value(LANG_HI).run()
     assert not app.exception
-    assert any("बोलकर अपनी समस्या बताइए" in m.value for m in app.markdown)
+    assert app.chat_input[0].placeholder == "अपनी समस्या लिखें…"
     assert any("नई बातचीत" == b.label for b in app.button)
 
 

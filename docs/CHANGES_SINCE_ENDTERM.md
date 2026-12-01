@@ -171,6 +171,31 @@ theme) still read as a generic AI-made page. The new rules are written down in `
 
 ---
 
+## 10. Microphone in the chat bar, dark-mode legibility (1 Dec 2026)
+
+**Problem (reported by the user):** in dark mode the microphone icon and some text could
+barely be seen, and the microphone sat in a separate panel far from where you type.
+
+**Why:** Streamlit draws its own widgets (the recorder, the chat placeholder, captions) with
+its light-theme colours, so on the pure-black theme they became dark-on-black.
+
+**Fix (`app.py`, `ui/theme.py`):**
+- The separate "Speak your problem" panel is gone. The microphone is now a **56 px round
+  button next to the chat box** in the bottom bar, with a 28 px icon. It is blue when idle
+  and turns red with a stop icon while recording. The question is sent automatically after
+  you stop.
+- Dark-mode colours were set explicitly for the chat placeholder, captions, spinners, alerts,
+  chat avatars, expander arrows and buttons.
+- A solid fade behind the bottom bar stops the page text from showing through the chat box.
+- Voice errors and the microphone-permission hint now appear above the chat bar, only when
+  they are needed.
+
+**Checked:** laptop and 390 px phone in dark mode, including a real recording (fake
+microphone playing Hindi speech) through to the Hindi answer. All 173 tests pass (two app
+tests now check the chat bar instead of the old panel title).
+
+---
+
 ## Still pending for the 8th semester (always the last section)
 
 - Host the new website publicly (Hugging Face Spaces) and update the YUKTI entry with its link.
