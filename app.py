@@ -276,39 +276,32 @@ except Exception:
     st.error(strings["init_error"])
     st.stop()
 
-def render_voice_panel():
-    """Prominent microphone: record -> transcribe -> sent automatically."""
-    with st.container(key="voice_panel"), st.container(border=True):
-        st.markdown(f'<div class="bn-voice-title">{strings["voice_title"]}</div>', unsafe_allow_html=True)
-        st.caption(strings["voice_help"])
-        if has_groq_key():
-            audio_file = st.audio_input(strings["voice_title"], key=f"voice_{st.session_state.voice_nonce}",
-                                        label_visibility="collapsed")
-            if audio_file is not None:
-                data = audio_file.getvalue()
-                rid = recording_id(data)
-                if rid != st.session_state.last_voice_id:
-                    st.session_state.last_voice_id = rid
-                    with st.spinner(strings["transcribing"]):
-                        text, _, error_key = transcribe(data, getattr(audio_file, "name", "recording.wav"),
-                                                        ui_language(), engine.transcribe_audio)
-                    st.session_state.voice_nonce += 1   # reset the recorder for the next question
-                    if error_key:
-                        st.session_state.voice_error = error_key
-                    else:
-                        st.session_state.voice_error = None
-                        st.session_state.pending = {"text": text, "voice": True}
-                    st.rerun()
-            if st.session_state.voice_error:
-                st.warning(strings[st.session_state.voice_error])
-            st.caption(strings["mic_permission"])
-        else:
-            st.info(strings["voice_unavailable"])
-
+def render_voice_button():
+    """Microphone in the chat bar: record -> transcribe -> sent automatically."""
+    if not has_groq_key():
+        return
+    audio_file = st.audio_input(strings["voice_title"], key=f"voice_{st.session_state.voice_nonce}",
+                                label_visibility="collapsed")
+    if audio_file is None:
+        return
+    data = audio_file.getvalue()
+    rid = recording_id(data)
+    if rid == st.session_state.last_voice_id:
+        return
+    st.session_state.last_voice_id = rid
+    with st.spinner(strings["transcribing"]):
+        text, _, error_key = transcribe(data, getattr(audio_file, "name", "recording.wav"),
+                                        ui_language(), engine.transcribe_audio)
+    st.session_state.voice_nonce += 1   # reset the recorder for the next question
+    if error_key:
+        st.session_state.voice_error = error_key
+    else:
+        st.session_state.voice_error = None
+        st.session_state.pending = {"text": text, "voice": True}
+    st.rerun()
 
 
 if not st.session_state.messages:
-    render_voice_panel()
     render_welcome(strings)
 
 if not st.session_state.messages:
@@ -327,8 +320,11 @@ for index, message in enumerate(st.session_state.messages):
         else:
             render_assistant_message(index, message, strings)
 
-if st.session_state.messages:
-    render_voice_panel()
+if st.session_state.voice_error:
+    st.warning(strings[st.session_state.voice_error])
+    st.caption(strings["mic_permission"])
+elif not has_groq_key():
+    st.info(strings["voice_unavailable"])
 
 render_disclaimer(strings)
 st.caption(strings["privacy"])
@@ -341,7 +337,13 @@ if SHOW_EVALUATION:   # developer-only benchmark, hidden on the public site
             st.metric("Accuracy", f"{evaluation['accuracy']}%")
             st.dataframe(evaluation["rows"], use_container_width=True, hide_index=True)
 
-typed = st.chat_input(strings["input_placeholder"], max_chars=MAX_QUESTION_CHARS)
+# Chat bar: microphone and text box side by side, pinned to the bottom of the page.
+with st._bottom:
+    col_mic, col_text = st.columns([1, 11], vertical_alignment="center", gap="small")
+    with col_mic:
+        render_voice_button()
+    with col_text:
+        typed = st.chat_input(strings["input_placeholder"], max_chars=MAX_QUESTION_CHARS)
 pending = st.session_state.pop("pending", None)
 st.session_state.pending = None
 if typed:

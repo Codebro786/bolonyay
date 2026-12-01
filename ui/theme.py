@@ -62,8 +62,7 @@ hr { border-color: var(--sep) !important; }
 a { color: var(--accent) !important; }
 
 /* ---------- Liquid Glass (floating chrome only) ---------- */
-.bn-header, [data-testid="stBottomBlockContainer"] [data-testid="stChatInput"],
-.st-key-voice_panel [data-testid="stVerticalBlockBorderWrapper"] {
+.bn-header, [data-testid="stBottomBlockContainer"] [data-testid="stChatInput"] {
   background: var(--glass-fill) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--glass-rim) !important;
@@ -84,7 +83,7 @@ a { color: var(--accent) !important; }
 .bn-tagline { font-size: 13px; color: var(--muted); margin-top: 2px; }
 
 /* bottom chat bar */
-[data-testid="stBottom"], [data-testid="stBottom"] > div, [data-testid="stBottomBlockContainer"] { background: transparent !important; }
+[data-testid="stBottom"], [data-testid="stBottomBlockContainer"] { background: transparent !important; }
 [data-testid="stBottomBlockContainer"] [data-testid="stChatInput"] { border-radius: 28px !important; padding: 4px 6px; }
 [data-testid="stChatInput"] > div { background: transparent !important; border: 0 !important; }
 [data-testid="stChatInput"] textarea { font-size: 17px !important; color: var(--text) !important; background: transparent !important; }
@@ -196,6 +195,42 @@ a { color: var(--accent) !important; }
 
 /* answer HTML rendered via st.html sits outside the markdown container */
 [data-testid="stHtml"], [data-testid="stHtml"] li, .bn-answer, .bn-answer li, .bn-followup li { color: var(--text); }
+
+/* ---------- chat bar: round mic button beside the text box ---------- */
+[data-testid="stBottom"] > div { background: linear-gradient(to top, var(--canvas) 62%, color-mix(in srgb, var(--canvas) 0%, transparent)) !important; }
+[data-testid="stBottomBlockContainer"] { padding-top: 22px !important; padding-bottom: 18px !important; }
+[data-testid="stBottomBlockContainer"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; align-items: center; gap: 10px !important; }
+[data-testid="stBottomBlockContainer"] [data-testid="stColumn"]:first-child { flex: 0 0 56px !important; width: 56px !important; min-width: 56px !important; }
+[data-testid="stBottomBlockContainer"] [data-testid="stColumn"]:last-child { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"] {
+  width: 56px !important; height: 56px !important; border-radius: 50% !important; overflow: hidden !important; padding: 0 !important;
+  background: var(--accent) !important; border: 0 !important; display: flex !important; align-items: center; justify-content: flex-start;
+  box-shadow: 0 6px 20px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+  transition: transform .35s var(--spring);
+}
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"]:active { transform: scale(.94); }
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"] > div { background: transparent !important; padding: 0 !important; margin: 0 !important; height: 56px; border: 0 !important; }
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"] button {
+  width: 56px !important; height: 56px !important; min-width: 56px !important; margin: 0 !important; padding: 0 !important;
+  color: #FFFFFF !important; background: transparent !important; flex-shrink: 0;
+}
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"] button svg { width: 28px !important; height: 28px !important; fill: #FFFFFF !important; color: #FFFFFF !important; }
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"] canvas,
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"] [data-testid="stAudioInputWaveSurfer"],
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"] [data-testid="stAudioInputWaveformTimeCode"] { display: none !important; }
+/* recording: turn red so it is obvious the mic is live */
+[data-testid="stBottomBlockContainer"] [data-testid="stAudioInput"]:has(button[aria-label*="top" i]) { background: var(--bad) !important; }
+
+/* ---------- Streamlit widgets in dark mode (its own theme is light) ---------- */
+[data-testid="stChatInput"] textarea::placeholder { color: var(--muted) !important; opacity: 1 !important; }
+[data-testid="stCaptionContainer"] { opacity: 1 !important; }
+[data-testid="stAudioInput"] *, [data-testid="stSpinner"] *, [data-testid="stAlert"] * { color: inherit; }
+[data-testid="stSpinner"], [data-testid="stSpinner"] p { color: var(--text) !important; }
+[data-testid="stAlert"] p { color: var(--text) !important; }
+.stButton > button { color: var(--text) !important; }
+[data-testid="stChatMessageAvatarUser"] svg, [data-testid="stChatMessageAvatarAssistant"] svg { color: var(--text) !important; fill: var(--text) !important; }
+[data-testid="stExpander"] svg { color: var(--accent) !important; fill: var(--accent) !important; }
+audio { color-scheme: inherit; }
 
 /* toolbar stays one row on phones */
 [data-testid="stHorizontalBlock"]:has(.st-key-theme_toggle) { flex-wrap: nowrap !important; gap: 6px !important; }
