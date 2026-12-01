@@ -1,0 +1,122 @@
+# BoloNyay: changes after the 7th-semester end-term evaluation
+
+This document lists what changed in BoloNyay between the end-term evaluation
+(7th semester) and the start of the 8th semester. It is written for the
+project guide, the evaluators and the YUKTI portal update.
+
+Merged in pull request #1 (`claude/pensive-gates-738ui2` → `main`).
+
+---
+
+## 1. Problem found in the evaluation: Hindi answers failed
+
+**What happened:** Asking a question in Hindi showed an error instead of an answer.
+
+**Root cause (measured):** Hindi text in Devanagari needs about 3 times more AI
+tokens than the same answer in English. The app limited every answer to
+1,000 output tokens, so Hindi answers were cut off halfway (`finish_reason =
+length`) and could not be read. Several Hindi questions in a row also hit the
+Groq free tier's per-minute limit.
+
+**Fix:**
+- Each language now has its own token budget: English 1,200 and Hindi 2,200 (`src/engine.py`).
+- An old `GROQ_MAX_TOKENS = "1000"` setting can no longer lower the Hindi budget.
+- Rate-limited requests are retried automatically, and a backup model is used if the main one is busy.
+
+**Result:** All 8 Hindi demo scenarios now finish correctly. Before the fix, they
+used 520 to 1,000+ tokens and at least one was cut off.
+
+---
+
+## 2. Two new laws in the verified corpus
+
+| Law | Source | Provisions |
+|---|---|---|
+| Right to Information Act, 2005 | India Code (official PDF) | 31 Sections |
+| Consumer Protection Act, 2019 | India Code (official PDF) | 107 Sections |
+
+- Total corpus: **6 laws, 1,701 provisions, 6,515 indexed chunks** (before: 4 laws, 1,563 provisions).
+- RTI and consumer questions, which earlier said "outside BoloNyay's laws", are now answered with exact Sections, such as RTI s. 6, 7 and 19 and CPA s. 34 and 35.
+- New demo scenarios: an unanswered RTI application, and UPI fraud (which shows the "outside the verified laws" path for the IT Act).
+- The parser now repairs words split by the PDF text layer ("Req uest" → "Request").
+
+---
+
+## 3. Better search and citation accuracy
+
+- **Hybrid retrieval:** BM25 keyword search (`src/bm25.py`) is combined with semantic search using reciprocal-rank fusion (`src/retrieval.py`). This catches exact legal terms such as "anticipatory bail" or "first appeal".
+- **Bug fixed:** the topic keyword "fir" also matched "first", so RTI "first appeal" questions wrongly pulled in the FIR section.
+- **Citations on real documents:**
+  - Dotted abbreviations used on FIR forms ("B.N.S.S.") are recognised.
+  - Hindi abbreviations (बीएनएस, बीएनएसएस, बीएसए) are recognised.
+  - Section numbers next to the repealed IPC or CrPC are no longer read as BNS or BNSS numbers.
+
+---
+
+## 4. New professional website (BoloNyay 2.0)
+
+The Streamlit interface was replaced by a full website. The Streamlit app still
+works as a fallback.
+
+- **Frontend:** React + TypeScript (Vite), in `frontend/`.
+- **Backend:** a FastAPI web API in `backend/server.py` that reuses the same tested legal engine in `src/`.
+- **Design:** a civic look in navy and ivory, with serif headings, full Hindi/English interface, dark mode, a phone layout, and print styles for saving as PDF.
+
+### Pages
+1. **Ask:** type or speak a problem. Answers stream with live progress, and each answer is laid out like a lawyer's memo:
+   - verified citations, with the official text on demand;
+   - follow-up questions with an "Answer" button;
+   - numbered next steps;
+   - Listen, Copy, Save as PDF and Share buttons.
+2. **Explain a document (new feature):** upload an FIR, legal notice or court order as a PDF or text file. It shows:
+   - a plain-language summary;
+   - dates and deadlines;
+   - what to do next;
+   - the laws the document cites, verified against the corpus;
+   - a warning when the document cites repealed IPC or CrPC sections.
+3. **Draft a letter (new feature):** formal letters in English or Hindi, ready to print:
+   - a complaint to the Superintendent of Police when an FIR is refused (BNSS s. 173(4));
+   - an RTI application (RTI s. 6);
+   - a consumer complaint to the District Commission (CPA s. 35).
+
+   The AI writes only the subject and the body. Names, addresses and dates are inserted exactly as the user types them.
+4. **Browse the law (new feature):** all 1,701 provisions, grouped by Part or Chapter, with search and the verbatim official text.
+5. **About:** how an answer is made, the laws covered, and the limits.
+
+### Safety and privacy
+- Each visitor has fair-use limits (questions, documents and letters per minute) to protect the free Groq quota.
+- Uploaded files are read in memory only and are never stored.
+
+---
+
+## 5. Deployment and testing
+
+- **Deployment:** a `Dockerfile` builds the website and the API into one image for Hugging Face Spaces or any Docker host. See `DEPLOYMENT.md`.
+- **Tests:** **173 automated tests pass** (139 at the end-term), including 11 new web-API tests that use a scripted AI model.
+- **Browser checks:** desktop, 390 px phone width, Hindi, dark mode, and end-to-end flows (a Hindi answer, a document explanation and a consumer letter).
+
+---
+
+## 6. Files added or changed (main ones)
+
+| Area | Files |
+|---|---|
+| Hindi fix | `src/engine.py`, `src/agentic.py` |
+| New laws | `data/rti_2005.pdf`, `data/cpa_2019.pdf`, `data/corpus.json`, `index/` (rebuilt) |
+| Search and citations | `src/bm25.py` (new), `src/retrieval.py`, `src/citations.py`, `src/topic_hints.py`, `src/coverage.py` |
+| Document explainer | `src/documents.py` (new) |
+| Letter drafter | `src/drafting.py` (new), `src/llm_json.py` (new) |
+| Web API | `backend/server.py` (new) |
+| Website | `frontend/` (new) |
+| Deployment and docs | `Dockerfile`, `README.md`, `DEPLOYMENT.md`, `CHANGELOG.md` |
+| Tests | `tests/test_api.py` (new), updated corpus and coverage tests |
+
+---
+
+## 7. Still pending for the 8th semester
+
+- Host the new website publicly (Hugging Face Spaces) and update the YUKTI entry with its link.
+- Read photos and scanned documents (OCR); only text-based PDFs work now.
+- Add more laws: the IT Act 2000, the Domestic Violence Act 2005, and labour codes.
+- Add case law (Supreme Court judgments).
+- Test voice input on real phones.
