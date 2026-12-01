@@ -471,3 +471,5 @@ textarea.input.long { min-height: 150px; }
 }
 .print-only { display: none; }
 .spin-icon { animation: spin 1s linear infinite; }
+.official .statute { max-height: 420px; overflow: auto; }
+@media print { .official .statute { max-height: none; overflow: visible; } }

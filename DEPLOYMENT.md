@@ -279,3 +279,22 @@ How BoloNyay works within these limits:
 | Store the prebuilt index on Hugging Face Hub and download it at startup | Free for public datasets | Keeps git smaller. Adds a network dependency at startup |
 | Hosted vector DB (Chroma Cloud, Pinecone, Qdrant Cloud…) | Free tiers exist, paid beyond limits; check current pricing | Persistent. Adds another account, secret and code changes |
 | Paid hosting with a persistent disk (Render, Railway, a VM…) | Typically a few USD per month and up; check current pricing | Index built once. More setup than Community Cloud |
+
+
+## Web app (Docker / Hugging Face Spaces)
+
+The `Dockerfile` builds the React site and serves it with the API on one port (7860).
+
+**Hugging Face Spaces (free, 16 GB RAM):**
+1. At huggingface.co, create a new Space and choose **Docker** as the SDK (Blank template).
+2. In the Space, open **Settings → Variables and secrets** and add the secret `GROQ_API_KEY`.
+3. Push this repository to the Space: `git remote add space https://huggingface.co/spaces/<user>/bolonyay` then `git push space main`. The Space README needs the header `sdk: docker` and `app_port: 7860`.
+4. The first build takes about 10 minutes. After that, the site starts in about 30 seconds.
+
+**Any Docker host:**
+```bash
+docker build -t bolonyay .
+docker run -p 7860:7860 -e GROQ_API_KEY=... bolonyay
+```
+
+Fair-use limits per visitor (in `backend/server.py`, `LIMITS`): 8 questions, 3 documents and 4 letters per minute.

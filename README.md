@@ -8,6 +8,26 @@
 
 ---
 
+## BoloNyay 2.0 web app
+
+A full website (React + FastAPI) on top of the same tested legal engine:
+
+- **Ask**: describe a problem by typing or speaking (Hindi/English). The answer is streamed with live progress and laid out like a legal memo, with verified citations, the official text on demand, follow-up questions, next steps, Listen, Copy, Save as PDF and Share.
+- **Explain a document**: upload an FIR, legal notice or court order (PDF/.txt). You get a plain-language summary, dates and deadlines, what to do, the laws it cites (verified), and a warning when it cites repealed IPC/CrPC sections.
+- **Draft a letter**: a complaint to the SP when an FIR is refused (BNSS 173(4)), an RTI application (RTI s. 6), or a consumer complaint (CPA s. 35). Names, addresses and dates are inserted exactly as typed, and the letter prints or saves to PDF with correct Hindi shaping.
+- **Browse the law**: all 1,701 provisions of the six laws, searchable with hybrid (meaning + keyword) search.
+- Six laws: the Constitution, BNS, BNSS, BSA, the **RTI Act 2005** and the **Consumer Protection Act 2019**.
+
+Run locally:
+
+```bash
+pip install -r requirements.txt
+cd frontend && npm ci && npm run build && cd ..
+uvicorn backend.server:app --port 8000
+```
+
+Then open http://localhost:8000. To deploy, see DEPLOYMENT.md, section "Web app (Docker / Hugging Face Spaces)". The Streamlit app (`app.py`) still works as before.
+
 ## Screenshots
 
 | Home | Answer with sources | Hindi + voice |

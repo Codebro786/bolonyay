@@ -154,7 +154,7 @@ export function DraftPage() {
             <div className="no-print"><Notice tone="warn"><p>{L.checkBefore}</p></Notice></div>
             <div className="letter" lang={letter.language}>
               <p className="l-date">{letter.place_date}</p>
-              <p className="l-to"><strong>{L.to}</strong>{"\n"}{letter.to}</p>
+              <p className="l-to">{!/^(Before|.*समक्ष)/.test(letter.to.split("\n")[0]) && <><strong>{L.to}</strong>{"\n"}</>}{letter.to}</p>
               <p className="l-subject">{L.subject}: {letter.subject}</p>
               <p>{letter.salutation}</p>
               {letter.body.map((para, i) => <p key={i}>{para}</p>)}
